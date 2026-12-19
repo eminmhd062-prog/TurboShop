@@ -1,0 +1,164 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Key Shop</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#05050a;color:#dfe3f0;font:14px system-ui,sans-serif}a{color:#ff2d55}
+.top{display:flex;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid #2a0f22;position:sticky;top:0;background:#05050aee;z-index:5}.top b{color:#ff2d55;letter-spacing:1px}
+.dep{background:#ff0033;color:#fff;border:0;border-radius:6px;padding:7px 12px;font-weight:700;font-size:12px;}#mb{background:none;border:0;color:#fff;font-size:22px}
+#sb{position:fixed;top:0;left:-280px;width:270px;height:100%;background:#09090f;border-right:1px solid #2a1040;padding:14px;transition:.2s;z-index:9;overflow:auto}#sb.o{left:0}
+#sb a{display:block;padding:11px 12px;color:#cfd3e6;border-radius:8px;margin:2px 0;cursor:pointer;text-decoration:none}#sb a.on{background:linear-gradient(90deg,#7c3aed,#6366f1);color:#fff}#sb small{color:#ff2d55;font-size:11px;letter-spacing:1px;display:block;margin:12px 4px 4px}
+.w{padding:14px;max-width:960px;margin:auto}.g{display:grid;grid-template-columns:1fr 1fr;gap:12px}@media(min-width:700px){.g{grid-template-columns:repeat(4,1fr)}}
+.c{background:#0a0a12;border:1px solid #4a1030;border-radius:14px;padding:16px;margin-bottom:12px;}.c.bal{border:1px solid #ff2d55;}.c h3{margin:0 0 12px;font-size:13px;letter-spacing:1px;color:#2dd4bf}
+.big{font-size:34px;font-weight:800;text-align:center;color:#fff}.lbl{font-size:11px;color:#8a8fa8;letter-spacing:1px;text-transform:uppercase;display:block}.cen{text-align:center}
+input,select,textarea{width:100%;padding:10px;margin:5px 0 10px;background:#0f0f1a;border:1px solid #2a2a40;color:#fff;border-radius:8px;font:inherit}
+.b{background:linear-gradient(90deg,#ff2d55,#ff0844);color:#fff;border:0;padding:10px 16px;border-radius:8px;font-weight:700;cursor:pointer}.b.t{background:#0d9488}.b.s{padding:5px 10px;font-size:12px}.b.x{background:#333}
+table{width:100%;border-collapse:collapse;font-size:12px}td,th{padding:8px;border-bottom:1px solid #1a1a2a;text-align:left;word-break:break-word}th{color:#2dd4bf}.ov{overflow:auto}
+.ok{color:#34d399}.er{color:#f87171}code{background:#14141f;padding:2px 6px;border-radius:4px;word-break:break-all}#gb{margin-top:12px}pre{background:#05050a;border:1px solid #2a1040;border-radius:10px;padding:12px;overflow:auto;font-size:12px;white-space:pre;margin:6px 0}
+.lg{min-height:92vh;display:flex;align-items:center;justify-content:center;padding:10px}
+.glow{position:fixed;inset:0;z-index:-1;background:radial-gradient(600px 400px at 20% 20%,#7c3aed55,transparent),radial-gradient(500px 400px at 85% 80%,#ff2d5555,transparent),radial-gradient(400px 300px at 80% 10%,#2dd4bf33,transparent);animation:gl 8s ease-in-out infinite alternate}
+@keyframes gl{to{transform:scale(1.15) rotate(3deg);filter:hue-rotate(25deg)}}
+.lc{width:100%;max-width:400px;background:#0a0a12cc;backdrop-filter:blur(14px);border:1px solid #ff2d5566;border-radius:20px;padding:28px 22px;box-shadow:0 0 50px #ff2d5533,0 0 120px #7c3aed22;text-align:center}
+.logo{width:64px;height:64px;margin:0 auto 10px;border-radius:18px;background:linear-gradient(135deg,#ff2d55,#7c3aed);display:flex;align-items:center;justify-content:center;font-size:32px;box-shadow:0 0 30px #ff2d5588;overflow:hidden}.logo img{width:100%;height:100%;object-fit:cover}
+.lc h1{margin:4px 0;font-size:26px;letter-spacing:3px;color:#fff;text-shadow:0 0 18px #ff2d55}.tag{color:#8a8fa8;margin:0 0 18px}
+.tabs{display:flex;background:#0f0f1a;border-radius:10px;padding:4px;margin-bottom:16px}.tabs button{flex:1;border:0;background:none;color:#8a8fa8;padding:9px;border-radius:8px;font-weight:700;cursor:pointer}.tabs button.on{background:linear-gradient(90deg,#7c3aed,#6366f1);color:#fff}
+.or{display:flex;align-items:center;gap:10px;color:#6b7090;font-size:12px;margin:16px 0 6px}.or:before,.or:after{content:"";flex:1;height:1px;background:#2a2a40}
+.lc form{text-align:left}.lc .b{width:100%}.tl{width:28px;height:28px;border-radius:8px;object-fit:cover;vertical-align:middle}
+.lgp{width:84px;height:84px;border-radius:20px;background:#0f0f1a;border:1px dashed #4a1030;display:flex;align-items:center;justify-content:center;font-size:36px;overflow:hidden;margin:6px 0}.lgp img{width:100%;height:100%;object-fit:cover}
+#fab{position:fixed;right:14px;bottom:18px;width:48px;height:48px;border-radius:50%;background:#229ed9;display:none;align-items:center;justify-content:center;color:#fff;font-size:22px;text-decoration:none;}
+
+.qw{position:relative;width:min(86vw,340px);margin:6px auto 4px;padding:14px;border-radius:24px;background:#fff;cursor:pointer;overflow:hidden;animation:qpop .6s cubic-bezier(.2,1.4,.4,1) both,qglow 2s ease-in-out infinite;-webkit-tap-highlight-color:transparent;border:3px solid #ff0033}
+.qw img{display:block;width:100%;height:auto;border-radius:10px}
+.qw:active{transform:scale(.97)}
+.qw:before{content:"";position:absolute;left:0;right:0;height:46px;top:-46px;background:linear-gradient(180deg,transparent,#ff003355,transparent);animation:qscan 2.4s linear infinite;pointer-events:none}
+.qw i{position:absolute;width:26px;height:26px;border:4px solid #ff0033;pointer-events:none;animation:qcor 1.6s ease-in-out infinite}
+.qw i:nth-of-type(1){left:6px;top:6px;border-right:0;border-bottom:0;border-radius:10px 0 0 0}.qw i:nth-of-type(2){right:6px;top:6px;border-left:0;border-bottom:0;border-radius:0 10px 0 0}
+.qw i:nth-of-type(3){left:6px;bottom:6px;border-right:0;border-top:0;border-radius:0 0 0 10px}.qw i:nth-of-type(4){right:6px;bottom:6px;border-left:0;border-top:0;border-radius:0 0 10px 0}
+.qtap{display:inline-block;margin:10px 0 2px;padding:8px 16px;border-radius:30px;background:#ff003322;border:1px solid #ff0033;color:#ff5470;font-weight:700;font-size:13px;animation:qbt 1.6s ease-in-out infinite;cursor:pointer}
+.amt{font-size:42px;font-weight:900;color:#ff2d55;text-shadow:0 0 20px #ff003388;text-align:center;margin:6px 0 0;animation:qpop .5s both}
+@keyframes qpop{from{opacity:0;transform:scale(.6)}to{opacity:1;transform:scale(1)}}
+@keyframes qglow{0%,100%{box-shadow:0 0 14px #ff003377,0 0 0 0 #ff003366}50%{box-shadow:0 0 38px #ff0033cc,0 0 0 14px #ff003300}}
+@keyframes qscan{to{top:100%}}
+@keyframes qcor{0%,100%{opacity:1}50%{opacity:.35}}
+@keyframes qbt{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
+.bl{display:block;width:100%;max-width:340px;margin:10px auto 0;text-align:center;text-decoration:none;font-size:15px;padding:13px 16px}.bl.o{background:#0d9488}
+</style></head><body>
+<div class="top" id="top"></div><div id="sb"></div><div class="w" id="v"></div><a id="fab" target="_blank">✈</a>
+<script>
+const $=s=>document.querySelector(s);let PAY=null,CDT=null;let T=localStorage.t||'',ME=null,CFG={},TAB='dash',AD=null,SUB='deps',MSG='',CAT=null;
+const E=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+async function api(a,d={}){try{const r=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json',Authorization:T},body:JSON.stringify({a,...d})});const j=await r.json();if(j.err==='login'){T='';localStorage.t='';return login()}return j}catch(e){return{err:'Network error'}}}
+const say=(m,ok)=>{MSG=`<div class=c><span class=${ok?'ok':'er'}>${E(m)}</span></div>`};
+const tbl=(h,r)=>`<div class=ov><table><tr>${h.map(x=>`<th>${x}</th>`).join('')}</tr>${r.map(x=>`<tr>${x.map(c=>`<td>${c}</td>`).join('')}</tr>`).join('')}</table></div>`;
+const when=t=>new Date(t).toLocaleString([], {dateStyle:'short',timeStyle:'short'});
+async function init(){CFG=await api('cfg');document.title=CFG.shop||'Key Shop';if(CFG.err)return $('#v').innerHTML=`<div class=c><span class=er>${E(CFG.err)}</span></div>`;if(!T)return login();await go('dash')}
+const logoH=()=>CFG.logo?`<img src="${E(CFG.logo)}" alt="">`:'🔑',logoMini=()=>CFG.logo?`<img class=tl src="${E(CFG.logo)}" alt=""> `:'';
+function login(reg){
+ $('#top').style.display='none';$('#sb').innerHTML='';$('#fab').style.display='none';
+ $('#v').innerHTML=`<div class=lg><div class=glow></div><div class=lc><div class=logo>${logoH()}</div><h1>${E(CFG.shop)}</h1><p class=tag>Instant keys · Secure wallet · 24/7</p>
+ <div class=tabs><button class="${reg?'':'on'}" onclick="MSG='';login(0)">Login</button><button class="${reg?'on':''}" onclick="MSG='';login(1)">Sign up</button></div>
+ ${CFG.google?'<div id=gb style="display:flex;justify-content:center"></div><div class=or><span>or use email</span></div>':''}${MSG}
+ <form onsubmit="auth(${!!reg});return false">${reg?'<input id=n placeholder=Name>':''}<input id=e type=email placeholder=Email><input id=p type=password placeholder=Password>${reg?`<input id=r placeholder="Referral code (optional)" value="${E(new URLSearchParams(location.search).get('ref')||'')}">`:''}<button class=b>${reg?'Create account':'Login'}</button></form></div></div>`;MSG='';
+ if(CFG.google&&!window.google){const s=document.createElement('script');s.src='https://accounts.google.com/gsi/client';s.onload=gbtn;document.head.appendChild(s)}else if(CFG.google)gbtn()}
+function gbtn(){if(!window.google||!$('#gb'))return;google.accounts.id.initialize({client_id:CFG.google,callback:async r=>{const j=await api('google',{credential:r.credential,ref:new URLSearchParams(location.search).get('ref')||''});j.t?(T=j.t,localStorage.t=T,go('dash')):(say(j.err||'Google login failed'),login())}});google.accounts.id.renderButton($('#gb'),{theme:'filled_black',text:'continue_with',size:'large',width:300})}
+async function auth(reg){const j=await api(reg?'register':'login',{email:$('#e').value,pw:$('#p').value,name:reg&&$('#n').value,ref:reg&&$('#r').value});if(j.t){T=j.t;localStorage.t=T;go('dash')}else{say(j.err);login(reg)}}
+const MENU=[['dash','Dashboard'],['dep','Deposit'],['buy','Buy Keys'],['keys','My Keys'],['hist','History'],['sup','Support Ticket'],['ref','Refer And Earn Money'],['api','Reseller API']];
+async function go(t){TAB=t;$('#top').style.display='';$('#sb').classList.remove('o');const m=await api('me');if(m.maint){$('#v').innerHTML=`<div class=c>${E(CFG.maint_msg)}</div>`;return}if(!m.u)return;ME=m;
+ if(m.adm){TAB='adm';$('#top').innerHTML=`<button id=mb onclick="$('#sb').classList.toggle('o')">☰</button><b>ADMIN PANEL</b>`;$('#sb').innerHTML=`<b style=color:#ff2d55>${E(CFG.shop)} · ADMIN</b><hr style="border-color:#222">${AM.map(([k,n])=>`<a class="${SUB==k?'on':''}" onclick="SUB='${k}';go('adm')">${n}</a>`).join('')}<a onclick="T='';localStorage.t='';MSG='';login()" style=color:#ff4d6d>Logout</a>`;$('#fab').style.display='none';$('#v').innerHTML=MSG+await admView();MSG='';return}
+ $('#top').innerHTML=`<button id=mb onclick="$('#sb').classList.toggle('o')">☰</button>${logoMini()}<b>${E(CFG.shop)}</b><span style=flex:1></span><button class=dep onclick="go('how')">HOW TO DEPOSIT?</button>`;
+ $('#sb').innerHTML=`${logoMini()}<b style=color:#ff2d55>${E(CFG.shop)}</b><hr style="border-color:#222">${MENU.map(([k,n])=>`<a class="${TAB==k?'on':''}" onclick="go('${k}')">${n}</a>`).join('')}<small>ACCOUNT</small><a class="${TAB=='prof'?'on':''}" onclick="go('prof')">My Profile</a>${m.adm?`<a class="${TAB=='adm'?'on':''}" onclick="go('adm')">⚙ Admin Panel</a>`:''}<a onclick="T='';localStorage.t='';MSG='';login()" style=color:#ff4d6d>Logout</a>`;
+ const f=$('#fab');if(CFG.support){f.href=CFG.support;f.style.display='flex'}
+ $('#v').innerHTML=MSG+await view(m);MSG='';if(TAB=='adm')admBind()}
+async function view(m){const u=m.u,s=m.st;
+ if(TAB=='dash')return `<div class="c bal cen"><span class=lbl>YOUR CURRENT BALANCE</span><div class=big>₹${u.balance}</div></div><div class=c><small>${E((CFG.welcome||'').replace('{shop}',CFG.shop).replace('{name}',u.name))}</small></div><div class=g><div class=c><div class=big>${s.ds}</div><span class=lbl>Today sales</span></div><div class=c><div class=big>${s.ms}</div><span class=lbl>Month sell</span></div><div class=c><div class=big>₹${s.dr}</div><span class=lbl>Today revenue</span></div><div class=c><div class=big>₹${s.mr}</div><span class=lbl>Monthly revenue</span></div></div>${CFG.drops?`<div class=c><a class="b" href="${E(CFG.drops)}" target=_blank rel=noopener>📁 ${E(CFG.drops_label||'Update File')}</a></div>`:''}<div class=c><h3>🏆 5 TOP SELLERS</h3>${tbl(['Rank','User','Keys'],m.top.map((x,i)=>['#'+(i+1),E(x.name),x.n]))}</div>`;
+ if(TAB=='how')return `<div class=c><h3>HOW TO DEPOSIT</h3><p style=white-space:pre-wrap>${E(CFG.howto)}</p><button class=b onclick="go('dep')">Go to Deposit</button></div>`;
+ if(TAB=='dep'){const o=await api('orders');if(PAY&&!ATM)startAuto();if(!CFG.gw)return `<div class=c><h3>DEPOSIT</h3>Payment gateway is not set up yet.</div>`;
+  return `<div class=c><h3>ADD BALANCE</h3>${PAY?`<div class=cen><div class=qw onclick="openUpi()" title="Tap to pay"><i></i><i></i><i></i><i></i><img src="${PAY.qr}" alt="UPI QR"></div><a class="b bl" download="upi-qr-${E(PAY.id)}.png" href="${PAY.qr}">⬇ Download QR</a><button class="b bl o" onclick="openUpi()">📱 Open UPI</button><div class=amt>₹${PAY.amt}</div><span class=lbl>Order ${E(PAY.id)} · expires in <b id=cd></b></span><p>Tap <b>Open UPI</b> to pay with any UPI app on this device (or scan the QR from another phone). Pay the <b>exact amount</b>, then enter the UTR / Transaction ID below to verify.</p></div><input id=ut placeholder="UTR / Transaction ID"><button class=b onclick="payVer()">Verify Payment</button> <button class="b x" onclick="payCancel()">Cancel</button><p class=lbl style="margin-top:12px;text-transform:none">⏳ Auto-detecting your payment. After paying, come back to this page and your balance will be added automatically.</p>`:`<span class=lbl>Min ₹${E(CFG.min)} · Max ₹${E(CFG.max)} · Instant auto-credit</span><input id=am type=number placeholder="Amount (₹)"><button class=b onclick="payNew()">Generate QR</button><button class="b t" onclick="payNew(1)" style="margin-top:10px">📱 Open UPI App</button><span class=lbl style="margin-top:8px;text-transform:none">Opens PhonePe, Google Pay, Paytm or any UPI app on your phone with the amount filled in. Your balance is added automatically after you pay.</span>`}</div><div class=c><h3>YOUR PAYMENTS</h3>${tbl(['Time','₹','UTR','Status'],o.dp.map(x=>[when(x.ts||x.created),x.amt,E(x.utr||'-'),x.st]))}</div>`}
+ if(TAB=='buy'){const c=await api('catalog');if(!CAT&&c.cats[0])CAT=c.cats[0].id;return `<div class=c><h3>BUY KEYS</h3><select onchange="CAT=+this.value;go('buy')">${c.cats.map(x=>`<option value=${x.id} ${x.id==CAT?'selected':''}>${E(x.name)}</option>`).join('')}</select></div>`+c.prods.filter(p=>p.cat==CAT).map(p=>`<div class=c><h3>${E(p.name)} ${p.maint?'<span class=er>(maintenance)</span>':''}</h3>${vid(p.video)}${tbl(['Plan','Price','Stock',''],c.plans.filter(x=>x.prod==p.id).map(x=>[E(x.name),'₹'+x.price,x.api?(x.stock?'In stock':'Out'):x.stock,p.maint?'':`<button class="b s" onclick="buy(${x.id})">Buy</button>`]))}</div>`).join('')}
+ if(TAB=='keys'||TAB=='hist'){const o=await api('orders');return TAB=='keys'?`${(o.ao||[]).map(x=>`<div class=c>⏳ Order ${x.id} (${E(x.prod+' '+x.plan)}) is being checked. Support will update you.</div>`).join('')}<div class=c><h3>MY PURCHASED KEYS</h3>${o.o.length?tbl(['Product','Plan','Key'],o.o.map(x=>[E(x.prod),E(x.plan),'<code>'+E(x.key)+'</code>'])):'No keys purchased yet.'}</div>`:`<div class=c><h3>HISTORY</h3>${tbl(['Time','Type','Detail','Amount'],[...o.o.map(x=>[x.ts,'Purchase',E(x.prod+' '+x.plan),'-₹'+x.price]),...o.dp.map(x=>[x.ts,'Deposit ('+x.st+')',E(x.utr),'+₹'+x.amt])].sort((a,b)=>b[0]-a[0]).map(r=>[when(r[0]),...r.slice(1)]))}</div>`}
+ if(TAB=='sup'){const t=await api('tix');return `<div class=c><h3>NEW TICKET</h3><input id=ts placeholder=Subject><textarea id=tm rows=4 placeholder=Message></textarea><button class=b onclick="tix()">Submit</button></div><div class=c><h3>MY TICKETS</h3>${tbl(['#','Subject','Reply'],t.t.map(x=>[x.id,E(x.sub),E(x.reply||'-')]))}</div>`}
+ if(TAB=='ref')return `<div class=c><h3>REFER AND EARN MONEY</h3><p>Friend joins → you get a join bonus. Friend deposits → you get <b>${E(CFG.ref_pay)}%</b>.</p><input readonly onclick=this.select() value="${location.origin}/?ref=${u.ref}"><p>Friends joined: <b>${m.friends}</b></p></div>`;
+ if(TAB=='api'){if(CFG.rs!='1')return '<div class=c>Reseller API is disabled.</div>';
+  if(!u.rs)return `<div class="c cen"><h3>&gt;&gt; RESELLER API</h3><p>🔒 Locked. Unlock to get your personal API key and sell keys from your own website or bot at <b>${100-CFG.disc}%</b> of the normal price.</p><div class=big>${+CFG.rs_fee?'₹'+E(CFG.rs_fee):'FREE'}</div><span class=lbl style="margin-bottom:10px">One-time unlock · taken from your wallet</span><button class=b onclick="rsUnlock()">Unlock Reseller</button></div>`;
+  const c=await api('catalog'),base=location.origin+'/api',rp=p=>Math.round(p*(100-CFG.disc)/100),first=(c.plans[0]||{}).id||1;
+  const php=`<?php
+$data = [
+    'action'     => 'buy',
+    'variant_id' => ${first},   // from the Variant IDs table above
+    'quantity'   => 1,     // optional, default 1, max 10
+];
+$headers = [
+    'Content-Type: application/x-www-form-urlencoded',
+    'x-master-key: ${u.api_key}'
+];
+$ch = curl_init('${base}');
+curl_setopt_array($ch, [
+    CURLOPT_RETURNTRANSFER => true,
+    CURLOPT_POST           => true,
+    CURLOPT_POSTFIELDS     => http_build_query($data),
+    CURLOPT_HTTPHEADER     => $headers,
+    CURLOPT_TIMEOUT        => 30
+]);
+$response = curl_exec($ch);
+if (curl_errno($ch)) { echo "cURL error: " . curl_error($ch); }
+curl_close($ch);
+$result = json_decode($response, true);
+if ($result && $result['ok']) {
+    echo "Key: " . $result['key'] . " | Order: " . $result['order_id'];
+} else {
+    echo "Error: " . ($result['error'] ?? 'Invalid response');
+}`;
+  const ep=[['balance','—','{ ok, username, is_reseller, wallet_balance }'],['variants','—','{ ok, variants:[{ variant_id, product, variant, price, in_stock }] }'],['buy','variant_id (required), quantity (optional, max 10)','{ ok, key, keys[], order_id, amount, balance } · failure: { ok:false, error }'],['status','order_id (required)','{ ok, order_id, status, key, product_name, plan_label, amount }'],['history','limit (optional, default 20, max 100)','{ ok, orders:[ ...same as status ] }']];
+  return `<div class=c><h3>&gt;&gt; RESELLER API</h3><p>Use your personal API key with the live reseller gateway. Reseller price = <b>${100-CFG.disc}%</b> of normal. Always check <code>ok</code> before delivering a key.</p></div>
+  <div class=c><h3>🔑 AUTHENTICATION</h3><span class=lbl>API key</span><input readonly onclick=this.select() value="${E(u.api_key)}"><span class=lbl>Base URL (POST or GET)</span><input readonly onclick=this.select() value="${E(base)}"><p class=lbl style="text-transform:none">Send the key as header <code>x-master-key</code> (or <code>X-API-KEY</code>), or as the form field <code>api_key</code>. Body: form-urlencoded or JSON. Responses are JSON: <code>{"ok":true,...}</code> or <code>{"ok":false,"error":"..."}</code>.</p></div>
+  <div class=c><h3>🔎 VARIANT IDS</h3>${tbl(['Variant ID','Product','Plan','Your price','Stock'],c.plans.map(x=>[x.id,E((c.prods.find(p=>p.id==x.prod)||{}).name),E(x.name),'₹'+rp(x.price),x.api?(x.stock?'In stock':'Out'):x.stock]))}</div>
+  <div class=c><h3>💻 PHP EXAMPLE – BUY A KEY</h3><pre>${E(php)}</pre><button class="b s" onclick="navigator.clipboard.writeText(document.querySelector('pre').textContent)">Copy</button></div>
+  <div class=c><h3>📚 ALL ENDPOINTS</h3>${tbl(['action','Params','Returns'],ep.map(r=>['<code>?action='+r[0]+'</code>',E(r[1]),E(r[2])]))}</div>`}
+ if(TAB=='prof')return `<div class=c><h3>MY PROFILE</h3><p>${E(u.name)}<br>${E(u.email)}</p><input id=np type=password placeholder="New password (min 6)"><button class=b onclick="pw()">Change password</button></div>`;
+ if(TAB=='adm')return admView()}
+async function rsUnlock(){if(!confirm('Unlock reseller access'+(+CFG.rs_fee?' for ₹'+CFG.rs_fee:'')+'?'))return;const j=await api('rsunlock');say(j.err||'Reseller unlocked!',!j.err);go('api')}
+async function payNew(open){const j=await api('paynew',{amount:$('#am').value});if(j.err){say(j.err);return go('dep')}PAY=j;await go('dep');startAuto();if(open)openUpi();clearInterval(CDT);CDT=setInterval(()=>{const e=$('#cd');if(!e||!PAY)return clearInterval(CDT);const t=Math.max(0,Math.floor((PAY.exp-Date.now())/1000));e.textContent=t?Math.floor(t/60)+':'+String(t%60).padStart(2,'0'):'EXPIRED'},1000)}
+let ATM=null,ABZ=0;
+function openUpi(){if(!PAY||!PAY.link)return;let hid=false;const f=()=>{if(document.hidden)hid=true};document.addEventListener('visibilitychange',f);window.addEventListener('blur',f);setTimeout(()=>{document.removeEventListener('visibilitychange',f);window.removeEventListener('blur',f);if(!hid)say('UPI app not found on this device')},2500);location.href=PAY.link}
+function startAuto(){clearInterval(ATM);if(PAY)ATM=setInterval(autoChk,7000)}
+async function autoChk(){if(!PAY||ABZ)return;ABZ=1;const j=await api('payauto',{id:PAY.id});ABZ=0;if(!PAY||j.err)return;
+ if(j.st=='paid'){say('Payment received! ₹'+j.amt+' added to your wallet.',1);PAY=null;clearInterval(ATM);go('dep')}else if(j.st=='expired'||j.st=='cancelled'){clearInterval(ATM)}}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&PAY)autoChk()});
+async function payVer(){const j=await api('payverify',{id:PAY.id,utr:$('#ut').value});if(j.err)say(j.err);else{say('Payment received! ₹'+j.amt+' added to your wallet.',1);PAY=null}go('dep')}
+async function payCancel(){await api('paycancel',{id:PAY.id});PAY=null;go('dep')}
+function vid(u){if(!u)return'';const y=u.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|shorts\/|embed\/))([\w-]{11})/);if(y)return `<iframe src="https://www.youtube.com/embed/${y[1]}" allowfullscreen style="width:100%;aspect-ratio:16/9;border:0;border-radius:10px;margin-bottom:10px"></iframe>`;if(/\.(mp4|webm|mov|m4v)(\?|$)/i.test(u)||u.startsWith('data:video'))return `<video src="${E(u)}" controls playsinline preload=metadata style="width:100%;border-radius:10px;margin-bottom:10px;background:#000"></video>`;return `<p><a class="b t" href="${E(u)}" target=_blank rel=noopener>▶ Watch video</a></p>`}
+async function dep(){const j=await api('dep',{amount:$('#am').value,utr:$('#ut').value});say(j.err||'Submitted. Balance is added after admin verifies.',!j.err);go('dep')}
+async function buy(id){if(!confirm('Buy this plan?'))return;const j=await api('buy',{plan:id});say(j.err||'Your key: '+j.key,!j.err);go('buy')}
+async function tix(){const j=await api('tixnew',{sub:$('#ts').value,msg:$('#tm').value});say(j.err||'Ticket created',!j.err);go('sup')}
+async function pw(){const j=await api('pw',{pw:$('#np').value});say(j.err||'Password updated',!j.err);go('prof')}
+// ---------------- ADMIN (mirrors the bot's admin menu) ----------------
+const SG={gen:['Store Settings',[['shop_name','Shop name'],['welcome_text','Welcome text ({shop}, {name})','t'],['howto_text','How-to-deposit text','t']]],
+ links:['Links',[['drops_label','Update File button name'],['link_drops','Update File link (https://...)'],['support_link','Support (Telegram) link']]],
+ pay:['Payment Gateway',[['upi_id','UPI ID'],['upi_name','UPI payee name'],['gmail','Gmail address'],['app_pw','Google App Password','p'],['mail_sender','Mail sender'],['qr_expiry','QR expiry (min)'],['topup_min','Min deposit ₹'],['topup_max','Max deposit ₹']]],
+ google:['Login & API Keys',[['admin_email','Admin email'],['google_client_id','Google Client ID (shows "Continue with Google")'],['google_client_secret','Google Client Secret','p'],['extra_keys','Other API keys (NAME=VALUE per line)','t']]],
+ api:['Keys Panel API',[['api_url','API base URL'],['api_key','API key','p'],['api_on','Reseller API on (1/0)']]],
+ rs:['Reseller Settings',[['reseller_on','Reseller panel on (1/0)'],['reseller_discount','Reseller discount %'],['reseller_fee','Reseller unlock fee ₹ (0 = free unlock)']]],
+ earn:['Referral Settings',[['ref_join','Join bonus ₹'],['ref_pay','% of friend deposits']]],
+ mt:['Maintenance',[['maintenance','Maintenance (1=ON, 0=OFF)'],['maint_msg','Maintenance message','t']]]};
+const AM=[['deps','Payments'],['held','Held Orders'],['cats','Categories'],['prods','Products'],['plans','Plans & Keys'],...Object.entries(SG).map(([k,v])=>[k,v[0]]),['users','Users'],['tix','Tickets'],['file','Get File']];
+async function admView(){if(!AD||AD._d)AD=await api('adm.get');const d=AD;let V=[];if(SUB=='plans'&&d.set.api_on=='1'){const r=await api('adm.variants');V=r.v||[]}
+ const nav=AM.map(([k,n])=>`<button class="b s ${SUB==k?'':'x'}" onclick="SUB='${k}';go('adm')" style="margin:2px">${n}</button>`).join('');
+ const vo=(w)=>V.map(v=>`<option value="${v.variant_id}" data-n="${E(v.variant+' '+(v.validity||''))}">#${v.variant_id} · ${E(v.product+' | '+v.variant+' '+(v.validity||''))} · cost ₹${v.price}${v.in_stock?'':' (OUT)'}</option>`).join(''),dn=(t,id)=>`<button class="b s x" onclick="adm('adm.del',{t:'${t}',id:${id}})">Delete</button>`, op=a=>a.map(x=>`<option value=${x.id}>${E(x.name)}</option>`).join('');let h='';
+ if(SUB=='held')h=tbl(['Order','User','Plan','₹','Error','Action'],d.held.map(x=>[x.id,x.uid,E(x.prod+' '+x.plan),x.price,E(x.err),`<input id=hk${x.id} placeholder="Key to send"><button class="b s" onclick="adm('adm.held',{id:${x.id},key:$('#hk${x.id}').value})">Send Key</button> <button class="b s x" onclick="adm('adm.held',{id:${x.id}})">Refund</button>`]))||'No held orders';
+ else if(SUB=='deps')h=`<div class=lbl>Sold ${d.sold} · Revenue ₹${d.rev}</div>`+tbl(['User','₹','UTR','Status'],d.pays.map(x=>[x.uid,x.amt,E(x.utr||'-'),x.st]));
+ else if(SUB=='cats')h=tbl(['Category',''],d.cats.map(x=>[E(x.name),dn('cats',x.id)]))+`<input id=a1 placeholder="New category"><button class=b onclick="adm('adm.add',{t:'cats',o:{name:$('#a1').value}})">Add</button>`;
+ else if(SUB=='prods')h=tbl(['Product','Category','Video (optional)','Maint.',''],d.prods.map(x=>[E(x.name),E((d.cats.find(c=>c.id==x.cat)||{}).name),`<input id=pv${x.id} value="${E(x.video||'')}" placeholder="https:// video link"><button class="b s" onclick="adm('adm.upd',{t:'prods',id:${x.id},o:{video:$('#pv${x.id}').value}})">Save</button>`,`<button class="b s ${x.maint?'':'x'}" onclick="adm('adm.upd',{t:'prods',id:${x.id},o:{maint:${x.maint?0:1}}})">${x.maint?'ON':'OFF'}</button>`,dn('prods',x.id)]))+`<h3 style=margin-top:14px>ADD PRODUCT</h3><select id=a2>${op(d.cats)}</select><input id=a1 placeholder="Product name"><input id=a7 placeholder="Video link (optional)"><button class=b onclick="adm('adm.add',{t:'prods',o:{cat:+$('#a2').value,name:$('#a1').value,video:$('#a7').value}})">Add</button>`;
+ else if(SUB=='plans')h=`<p class=lbl style="text-transform:none">Variant ID = the ID your own resellers use in the API (<code>variant_id</code>). Source = linked Keys Panel variant, or your own uploaded keys.</p>`+tbl(['Variant ID','Plan','₹','Source/Stock',''],d.plans.map(x=>[x.id,E(((d.prods.find(p=>p.id==x.prod)||{}).name||'')+' – '+x.name),x.price,x.variant?'API #'+x.variant:x.stock+' keys',dn('plans',x.id)]))+`<h3 style=margin-top:14px>CHANGE VARIANT ID OF A PLAN</h3>${d.set.api_on=='1'?`<select id=l1>${d.plans.map(x=>`<option value=${x.id}>${E(((d.prods.find(p=>p.id==x.prod)||{}).name||'')+' – '+x.name)}</option>`).join('')}</select><select id=l2><option value=0>— Unlink (use my own keys) —</option>${vo()}</select><button class=b onclick="adm('adm.upd',{t:'plans',id:+$('#l1').value,o:{variant:+$('#l2').value}})">Link</button>`:'Turn on Keys Panel API in settings first.'}`+`<h3 style=margin-top:14px>ADD PLAN</h3><select id=a2>${op(d.prods)}</select><input id=a1 placeholder="Plan name (anything: 1 Hour, 1 Day, 3 Months...)"><input id=a3 type=number placeholder="Your selling price ₹"><select id=a6 onchange="vfill(this)"><option value=0>— Manual keys (no variant) —</option>${vo()}</select>${d.set.api_on=='1'?'':'<span class=lbl>Turn on Keys Panel API in settings to pick variants</span>'}<button class=b onclick="adm('adm.add',{t:'plans',o:{prod:+$('#a2').value,name:$('#a1').value,price:+$('#a3').value,variant:+$('#a6').value||0}})">Add plan</button><h3 style=margin-top:14px>ADD MANY PLANS AT ONCE</h3><select id=a9>${op(d.prods)}</select><textarea id=a8 rows=4 placeholder="One plan per line:&#10;name, price, variant ID (optional)&#10;1 Hour, 20&#10;1 Day, 50, 12&#10;7 Days, 250"></textarea><details style=margin-bottom:10px><summary class=lbl>Show Keys Panel variant IDs</summary>${V.length?tbl(['ID','Product','Variant','Cost','Stock'],V.map(v=>[v.variant_id,E(v.product),E(v.variant+' '+(v.validity||'')),'₹'+v.price,v.in_stock?'In stock':'Out'])):'No variants loaded.'}</details><button class=b onclick="adm('adm.addplans',{prod:+$('#a9').value,lines:$('#a8').value})">Add all plans</button><h3 style=margin-top:14px>BULK ADD KEYS</h3><select id=a4>${d.plans.map(x=>`<option value=${x.id}>${E(((d.prods.find(p=>p.id==x.prod)||{}).name||'')+' – '+x.name)}</option>`).join('')}</select><textarea id=a5 rows=5 placeholder="One key per line"></textarea><button class=b onclick="adm('adm.keys',{plan:+$('#a4').value,data:$('#a5').value})">Add keys</button>`;
+ else if(SG[SUB])h=SG[SUB][1].map(([k,l,t])=>`<label class=lbl>${l}</label>`+(t=='t'?`<textarea rows=3 data-k=${k}>${E(d.set[k])}</textarea>`:`<input ${t=='p'?'type=password':''} data-k=${k} value="${E(d.set[k])}">`)).join('')+`<button class=b onclick="saveSet()">Save</button>`+(SUB=='gen'?logoBox():'')+(SUB=='api'?`<button class="b t" onclick="apiTest()" style=margin-left:6px>Test connection</button><div id=at style=margin-top:10px></div><p class=lbl style="text-transform:none;margin-top:12px">Paste the full <b>Base URL</b> and the <b>API key</b> (psk_...) from the My API page of your Keys Panel. Save first, then test.</p>`:'');
+ else if(SUB=='users')h=`<input id=a1 placeholder="User ID"><input id=a2 type=number placeholder="± amount"><button class=b onclick="adm('adm.bal',{uid:$('#a1').value,amt:$('#a2').value})">Add / deduct balance</button>`+tbl(['ID','Email','₹','Reseller',''],d.users.map(x=>[x.id,E(x.email),x.balance,`<button class="b s ${x.rs?'':'x'}" onclick="adm('adm.rs',{uid:${x.id}})">${x.rs?'ON':'OFF'}</button>`,`<button class="b s x" onclick="adm('adm.ban',{uid:${x.id}})">${x.ban?'Unban':'Ban'}</button>`]));
+ else if(SUB=='tix')h=d.tix.map(x=>`<div class=c><b>#${x.id} ${E(x.sub)}</b><p>${E(x.msg)}</p><input id=r${x.id} value="${E(x.reply)}"><button class="b s" onclick="adm('adm.reply',{id:${x.id},reply:$('#r${x.id}').value})">Reply</button></div>`).join('')||'No tickets';
+ else if(SUB=='file')h=`<button class=b onclick="exp()">Download backup (JSON)</button>`;
+ return `<div class=c><h3>${AM.find(x=>x[0]==SUB)[1].toUpperCase()}</h3>${h}</div>`}
+function admBind(){}
+function logoBox(){return `<label class=lbl style="margin-top:14px">Shop logo</label><div class=lgp>${logoH()}</div><input id=lf type=file accept="image/png,image/jpeg,image/webp,image/gif" onchange="logoUp(this)"><button class="b s x" onclick="setLogo('')">Remove logo</button><p class=lbl style="text-transform:none;margin-top:8px">Upload a square image. It shows on the login page, top bar and menu.</p>`}
+async function setLogo(v){const j=await api('adm.set',{v:{logo:v}});CFG=await api('cfg');say(j.err||(v?'Logo updated':'Logo removed'),!j.err);AD=null;go('adm')}
+function logoUp(inp){const f=inp.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const c=document.createElement('canvas');c.width=c.height=160;const x=c.getContext('2d'),m=Math.min(im.width,im.height);x.drawImage(im,(im.width-m)/2,(im.height-m)/2,m,m,0,0,160,160);setLogo(c.toDataURL('image/webp',.9))};im.onerror=()=>{say('Could not read that image');go('adm')};im.src=r.result};r.readAsDataURL(f)}
+function vfill(sel){const o=sel.selectedOptions[0],n=$('#a1');if(o&&o.dataset.n&&n&&!n.value)n.value=o.dataset.n}
+async function apiTest(){const j=await api('adm.apitest');$('#at').innerHTML=j.err?`<span class=er>${E(j.err)}</span>`:`<span class=ok>Connected · user ${E(j.username)} · reseller: ${E(j.is_reseller)} · wallet ₹${E(j.wallet_balance)}</span>`}
+async function adm(a,d){const j=await api(a,d);say(j.err||'Saved',!j.err);AD=null;go('adm')}
+async function saveSet(){const v={};document.querySelectorAll('[data-k]').forEach(i=>v[i.dataset.k]=i.value);const j=await api('adm.set',{v});CFG=await api('cfg');say(j.err||'Saved',!j.err);AD=null;go('adm')}
+async function exp(){const j=await api('adm.export');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(j,null,1)],{type:'application/json'}));a.download='shop_backup.json';a.click()}
+init();
+</script></body></html>
