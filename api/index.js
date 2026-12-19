@@ -2,7 +2,7 @@
 const C = require('crypto');
 const U = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL, TK = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN;
 const SECRET = process.env.SESSION_SECRET || 'change-me';
-const DEF = { shop_name: 'KEY SHOP', maintenance: '0', maint_msg: 'We are under maintenance. Please come back soon.', welcome_text: 'Welcome to {shop}, {name}!', howto_text: '1. Deposit balance. 2. Buy Keys. 3. Your key arrives instantly.',
+const DEF = { shop_name: 'KEY SHOP', tagline: 'Instant keys · Secure wallet · 24/7', maintenance: '0', maint_msg: 'We are under maintenance. Please come back soon.', welcome_text: 'Welcome to {shop}, {name}!', howto_text: '1. Deposit balance. 2. Buy Keys. 3. Your key arrives instantly.',
   link_drops: '', drops_label: 'Update File', logo: '', support_link: '', admin_email: '', google_client_id: process.env.GOOGLE_CLIENT_ID || '', google_client_secret: '', upi_id: '', upi_name: '', gmail: '', app_pw: '', mail_sender: '',
   qr_expiry: '10', topup_min: '10', topup_max: '5000', api_url: '', api_key: '', api_on: '1', reseller_on: '1', reseller_discount: '50', reseller_fee: '0', ref_join: '10', ref_pay: '5', extra_keys: '' };
 const kv = async (...c) => (await (await fetch(U, { method: 'POST', headers: { Authorization: 'Bearer ' + TK }, body: JSON.stringify(c) })).json()).result;
@@ -147,7 +147,7 @@ module.exports = async (req, res) => {
       if (a && a !== 'balance') return fail(400, 'unknown action');
       return out(200, { ok: true, username: u.name, is_reseller: true, wallet_balance: u.balance });
     }
-    if (a === 'cfg') { const s = d.set; return out(200, { shop: s.shop_name, google: s.google_client_id, maint: s.maintenance, maint_msg: s.maint_msg, welcome: s.welcome_text, howto: s.howto_text, drops: s.link_drops, drops_label: s.drops_label, logo: s.logo, support: s.support_link, upi: s.upi_id, upi_name: s.upi_name, min: s.topup_min, max: s.topup_max, ref_pay: s.ref_pay, rs: s.reseller_on, disc: s.reseller_discount, rs_fee: s.reseller_fee, gw: gw(d) }); }
+    if (a === 'cfg') { const s = d.set; return out(200, { shop: s.shop_name, tagline: s.tagline, google: s.google_client_id, maint: s.maintenance, maint_msg: s.maint_msg, welcome: s.welcome_text, howto: s.howto_text, drops: s.link_drops, drops_label: s.drops_label, logo: s.logo, support: s.support_link, upi: s.upi_id, upi_name: s.upi_name, min: s.topup_min, max: s.topup_max, ref_pay: s.ref_pay, rs: s.reseller_on, disc: s.reseller_discount, rs_fee: s.reseller_fee, gw: gw(d) }); }
     if (a === 'login') { const u = d.users.find(x => x.email === String(b.email).trim().toLowerCase()); if (!u || u.ban || !u.pw || !cp(b.pw, u.pw)) throw 'Wrong email or password'; return out(200, { t: mk(u.id) }); }
     if (a === 'register') {
       const em = String(b.email || '').trim().toLowerCase(); if (!/^\S+@\S+\.\S+$/.test(em) || String(b.pw || '').length < 6) throw 'Valid email and 6+ char password required';
@@ -218,6 +218,18 @@ module.exports = async (req, res) => {
       const list = rows.map(r => { const q = r.split(',').map(x => x.trim()); const price = Math.round(+q[1]); if (!q[0] || q[1] === undefined || q[1] === '' || !(price >= 0)) throw 'Wrong line: "' + r + '" (use: name, price)'; return { name: q[0].slice(0, 60), price, variant: Math.max(0, Math.floor(+q[2]) || 0) }; });
       const needV = list.filter(x => x.variant); if (needV.length && ready(d)) { VC.t = 0; const V = await variants(d); for (const x of needV) if (!V[x.variant]) throw 'Variant ID ' + x.variant + ' not found in Keys Panel'; }
       list.forEach(x => d.plans.push({ id: nid(d), prod: pr.id, ...x })); dirty = true; return done({ ok: 1, n: list.length });
+    }
+    if (a === 'adm.addplan') { // product -> plan name -> price -> Manual keys (typed) OR Variant ID (typed)
+      const pr = d.prods.find(x => x.id === +b.prod); if (!pr) throw 'Select a product';
+      const name = String(b.name || '').trim().slice(0, 60); if (!name) throw 'Enter the plan name';
+      const price = Math.round(+b.price); if (b.price === '' || b.price == null || !(price >= 0)) throw 'Enter the plan price';
+      let variant = 0, keys = [];
+      if (b.mode === 'variant') {
+        variant = Math.floor(+b.variant) || 0; if (!variant) throw 'Type the Variant ID';
+        if (ready(d)) { VC.t = 0; const V = await variants(d); if (!V[variant]) throw 'Variant ID ' + variant + ' not found in Keys Panel'; }
+      } else keys = String(b.keys || '').split('\n').map(s => s.trim()).filter(Boolean);
+      const id = nid(d); d.plans.push({ id, prod: pr.id, name, price, variant }); keys.forEach(s => d.keys.push({ id: nid(d), plan: id, data: s, sold: 0 }));
+      dirty = true; return done({ ok: 1, n: keys.length });
     }
     if (a === 'adm.set') { for (const k of ['link_drops', 'support_link']) if (k in b.v && String(b.v[k]).trim() && !/^https:\/\//i.test(String(b.v[k]).trim())) throw 'Links must start with https://'; for (const k in b.v) if (k in DEF) d.set[k] = String(b.v[k]).trim(); if ('admin_email' in b.v) d.set.admin_email = d.set.admin_email.toLowerCase(); }
     else if (a === 'adm.add' && T[b.t]) T[b.t].push({ ...b.o, id: nid(d) });
