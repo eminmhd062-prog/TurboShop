@@ -2,7 +2,7 @@
   "name": "key-shop",
   "version": "1.0.0",
   "private": true,
-  "engines": { "node": "20.x" },
+  "engines": { "node": "26.x" },
   "dependencies": {
     "imapflow": "^1.0.164",
     "mailparser": "^3.7.1",
