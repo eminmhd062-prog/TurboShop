@@ -122,13 +122,37 @@ td{font-weight:700}code,pre{font-family:ui-monospace,Menlo,Consolas,monospace;fo
 #sb a.on{background:linear-gradient(90deg,#ff2d5530,#ff2d5508 70%,transparent);box-shadow:none;color:#fff;text-shadow:0 0 10px #ff2d5599}
 #sb a.on:before{transform:scaleY(1)}
 #sb a.on .mi{background:linear-gradient(145deg,#ff2d55,#a30f35);border-color:#ff8aa0;box-shadow:0 0 18px #ff2d55,inset 0 0 8px #ffffff44}#sb a.on .mi svg{stroke:#fff;filter:drop-shadow(0 0 3px #fff)}
+
+/* ===== Glow loader ===== */
+#ld{position:fixed;inset:0;z-index:99;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;background:radial-gradient(circle at 50% 45%,#2a0716dd,#05050af2 70%);backdrop-filter:blur(6px);opacity:0;pointer-events:none;transition:opacity .25s}
+#ld.on{opacity:1;pointer-events:all}
+.ldw{position:relative;width:120px;height:120px;display:flex;align-items:center;justify-content:center}
+.ldr{position:absolute;inset:0;border-radius:50%;border:3px solid transparent;border-top-color:#ff2d55;border-right-color:#ff2d5566;filter:drop-shadow(0 0 10px #ff2d55);animation:ldsp 1s linear infinite}
+.ldr.b{inset:10px;border-top-color:#7c3aed;border-right-color:#7c3aed55;filter:drop-shadow(0 0 10px #7c3aed);animation-duration:1.6s;animation-direction:reverse}
+.ldl{width:64px;height:64px;border-radius:18px;display:flex;align-items:center;justify-content:center;font-size:30px;overflow:hidden;background:#0a0a12;border:2px solid #ff2d55;box-shadow:0 0 12px #ff2d55,0 0 32px #ff2d5588,inset 0 0 14px #ff2d5555;animation:ldpl 1.4s ease-in-out infinite}
+.ldl img{width:100%;height:100%;object-fit:cover}
+.ldn{font-size:20px;font-weight:800;letter-spacing:3px;color:#fff;text-transform:uppercase;text-shadow:0 0 8px #ff2d55,0 0 22px #ff2d55;animation:ldtx 1.4s ease-in-out infinite}
+.ldb{width:150px;height:3px;border-radius:3px;background:#ffffff14;overflow:hidden}
+.ldb i{display:block;width:40%;height:100%;border-radius:3px;background:linear-gradient(90deg,transparent,#ff2d55,#7c3aed,transparent);box-shadow:0 0 10px #ff2d55;animation:ldbar 1.1s ease-in-out infinite}
+@keyframes ldsp{to{transform:rotate(360deg)}}
+@keyframes ldpl{0%,100%{transform:scale(1);box-shadow:0 0 12px #ff2d55,0 0 28px #ff2d5577,inset 0 0 12px #ff2d5544}50%{transform:scale(1.07);box-shadow:0 0 18px #ff2d55,0 0 50px #ff2d55,inset 0 0 20px #ff2d5588}}
+@keyframes ldtx{0%,100%{opacity:.75}50%{opacity:1}}
+@keyframes ldbar{0%{transform:translateX(-120%)}100%{transform:translateX(380%)}}
 </style></head><body>
 <div class="top" id="top"></div><div id="sb"></div><div class="w" id="v"><div class=ld><span></span><small>Loading…</small></div></div><a id="fab" target="_blank">✈</a>
 <script>
 window.onerror=(m,s,l)=>{const v=document.getElementById('v');if(v)v.innerHTML='<div class=c><span class=er>Something went wrong: '+String(m).replace(/</g,'&lt;')+' (line '+l+'). Please refresh.</span></div>'};
 const $=s=>document.querySelector(s);let PAY=null,CDT=null;let T=localStorage.t||'',ME=null,CFG={},TAB='dash',AD=null,SUB='brand',MSG='',CAT=null;
+
+/* ===== Glow loader logic ===== */
+let LDN=0,LDT=null;
+function ldMarkup(){return `<div class=ldw><div class=ldr></div><div class="ldr b"></div><div class=ldl>${logoH()}</div></div><div class=ldn>${E(CFG.shop||'Loading')}</div><div class=ldb><i></i></div>`}
+function ldShow(){let d=document.getElementById('ld');if(!d){d=document.createElement('div');d.id='ld';document.body.appendChild(d)}d.innerHTML=ldMarkup();requestAnimationFrame(()=>d.classList.add('on'))}
+function ldStart(){LDN++;if(LDN===1)LDT=setTimeout(ldShow,150)}
+function ldEnd(){LDN=Math.max(0,LDN-1);if(LDN===0){clearTimeout(LDT);const d=document.getElementById('ld');if(d)d.classList.remove('on')}}
 const E=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-async function api(a,d={}){try{const r=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json',Authorization:T},body:JSON.stringify({a,...d})});const j=await r.json();if(j.err==='login'){T='';localStorage.t='';return login()}return j}catch(e){return{err:'Network error'}}}
+const QUIET=['payauto'];
+async function api(a,d={}){const q=QUIET.includes(a);if(!q)ldStart();try{const r=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json',Authorization:T},body:JSON.stringify({a,...d})});const j=await r.json();if(j.err==='login'){T='';localStorage.t='';return login()}return j}catch(e){return{err:'Network error'}}finally{if(!q)ldEnd()}}
 const say=(m,ok)=>{MSG=`<div class=c><span class=${ok?'ok':'er'}>${E(m)}</span></div>`};
 const tbl=(h,r)=>`<div class=ov><table><tr>${h.map(x=>`<th>${x}</th>`).join('')}</tr>${r.map(x=>`<tr>${x.map(c=>`<td>${c}</td>`).join('')}</tr>`).join('')}</table></div>`;
 const when=t=>new Date(t).toLocaleString([], {dateStyle:'short',timeStyle:'short'});
