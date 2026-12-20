@@ -4,7 +4,7 @@ const U = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL, TK 
 const SECRET = process.env.SESSION_SECRET || 'change-me';
 const DEF = { shop_name: 'KEY SHOP', tagline: 'Instant keys · Secure wallet · 24/7', maintenance: '0', maint_msg: 'We are under maintenance. Please come back soon.', welcome_text: 'Welcome to {shop}, {name}!', howto_text: '1. Deposit balance. 2. Buy Keys. 3. Your key arrives instantly.',
   link_drops: '', drops_label: 'Update File', logo: '', support_link: '', admin_email: '', google_client_id: process.env.GOOGLE_CLIENT_ID || '', google_client_secret: '', upi_id: '', upi_name: '', gmail: '', app_pw: '', mail_sender: '',
-  qr_expiry: '10', topup_min: '10', topup_max: '5000', api_url: '', api_key: '', api_on: '1', reseller_on: '1', reseller_discount: '50', reseller_fee: '0', ref_join: '10', ref_pay: '5', extra_keys: '' };
+  qr_expiry: '10', qr_style: 'rounded', qr_eye: 'rounded', qr_color: '#d6001c', qr_grad: 'none', qr_color2: '#7c3aed', qr_eyecol: 'same', qr_eyec: '#d6001c', qr_bg: '#ffffff', qr_logo: '1', qr_lsize: '20', topup_min: '10', topup_max: '5000', api_url: '', api_key: '', api_on: '1', reseller_on: '1', reseller_discount: '50', reseller_fee: '0', ref_join: '10', ref_pay: '5', extra_keys: '' };
 const kv = async (...c) => (await (await fetch(U, { method: 'POST', headers: { Authorization: 'Bearer ' + TK }, body: JSON.stringify(c) })).json()).result;
 const load = async () => { const r = await kv('GET', 'shopdb'); const d = r ? JSON.parse(r) : { users: [], cats: [], prods: [], plans: [], keys: [], orders: [], deps: [], tix: [], set: {}, n: 1 }; d.set = { ...DEF, ...d.set }; d.pays = d.pays || []; d.aorders = d.aorders || []; d.used = d.used || []; return d; };
 const save = d => kv('SET', 'shopdb', JSON.stringify(d));
@@ -147,7 +147,7 @@ module.exports = async (req, res) => {
       if (a && a !== 'balance') return fail(400, 'unknown action');
       return out(200, { ok: true, username: u.name, is_reseller: true, wallet_balance: u.balance });
     }
-    if (a === 'cfg') { const s = d.set; return out(200, { shop: s.shop_name, tagline: s.tagline, google: s.google_client_id, maint: s.maintenance, maint_msg: s.maint_msg, welcome: s.welcome_text, howto: s.howto_text, drops: s.link_drops, drops_label: s.drops_label, logo: s.logo, support: s.support_link, upi: s.upi_id, upi_name: s.upi_name, min: s.topup_min, max: s.topup_max, ref_pay: s.ref_pay, rs: s.reseller_on, disc: s.reseller_discount, rs_fee: s.reseller_fee, gw: gw(d) }); }
+    if (a === 'cfg') { const s = d.set; return out(200, { shop: s.shop_name, tagline: s.tagline, google: s.google_client_id, maint: s.maintenance, maint_msg: s.maint_msg, welcome: s.welcome_text, howto: s.howto_text, drops: s.link_drops, drops_label: s.drops_label, logo: s.logo, qrs: s.qr_style, qre: s.qr_eye, qrc: s.qr_color, qrg: s.qr_grad, qrc2: s.qr_color2, qrec: s.qr_eyecol, qrecc: s.qr_eyec, qrbg: s.qr_bg, qrl: s.qr_logo, qrls: s.qr_lsize, support: s.support_link, upi: s.upi_id, upi_name: s.upi_name, min: s.topup_min, max: s.topup_max, ref_pay: s.ref_pay, rs: s.reseller_on, disc: s.reseller_discount, rs_fee: s.reseller_fee, gw: gw(d) }); }
     if (a === 'login') { const u = d.users.find(x => x.email === String(b.email).trim().toLowerCase()); if (!u || u.ban || !u.pw || !cp(b.pw, u.pw)) throw 'Wrong email or password'; return out(200, { t: mk(u.id) }); }
     if (a === 'register') {
       const em = String(b.email || '').trim().toLowerCase(); if (!/^\S+@\S+\.\S+$/.test(em) || String(b.pw || '').length < 6) throw 'Valid email and 6+ char password required';
@@ -175,7 +175,7 @@ module.exports = async (req, res) => {
       d.pays.forEach(x => { if (x.uid === u.id && x.st === 'pending') x.st = 'cancelled'; });
       const id = 'fg_' + C.randomBytes(4).toString('hex').toUpperCase(), now = Date.now(), p = { id, uid: u.id, amt: n, created: now, exp: now + Math.max(1, +d.set.qr_expiry || 10) * 60000, st: 'pending' }; d.pays.push(p);
       const uri = `upi://pay?pa=${encodeURIComponent(d.set.upi_id)}&pn=${encodeURIComponent((d.set.upi_name || d.set.shop_name).replace(/[^A-Za-z0-9 ]/g, '') || 'Store')}&am=${n.toFixed(2)}&cu=INR&tn=${id}`;
-      const qr = await require('qrcode').toDataURL(uri, { margin: 2, width: 640, errorCorrectionLevel: 'M', color: { dark: '#d6001c', light: '#ffffff' } }); dirty = true; return done({ id, amt: n, exp: p.exp, qr, upi: d.set.upi_id, link: uri });
+      const QQ = require('qrcode').create(uri, { errorCorrectionLevel: 'H' }), qm = { n: QQ.modules.size, d: Array.from(QQ.modules.data).join('') }; const qr = await require('qrcode').toDataURL(uri, { margin: 2, width: 640, errorCorrectionLevel: 'M', color: { dark: '#d6001c', light: '#ffffff' } }); dirty = true; return done({ id, amt: n, exp: p.exp, qr, qm, upi: d.set.upi_id, link: uri });
     }
     if (a === 'paycancel') { d.pays.forEach(x => { if (x.uid === u.id && x.id === b.id && x.st === 'pending') x.st = 'cancelled'; }); dirty = true; return done({ ok: 1 }); }
     if (a === 'payauto') {
