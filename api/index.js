@@ -110,6 +110,7 @@ module.exports = async (req, res) => {
     if (xk) {
       const fail = (c, m, x) => out(c, { ok: false, error: m, ...x });
       const u = d.users.find(x => x.api_key && x.api_key === xk && !x.ban);
+      if (u && d.set.maintenance === '1' && !isAdm(d, u)) return out(503, { ok: false, error: d.set.maint_msg, err: d.set.maint_msg, maintenance: true });
       if (!u) return fail(401, 'invalid api key');
       if (d.set.reseller_on !== '1') return fail(403, 'reseller API is disabled');
       if (!u.rs) return fail(403, 'reseller access is locked - unlock it from your dashboard');
