@@ -334,6 +334,7 @@ module.exports = async (req, res) => {
         if (d.set.tg_token && d.set.tg_chat) { try { r = await tgViaBot(d, l); } catch (e) { why = String(e && e.message || e); } }
         if (!r) { try { r = await tgViaWeb(l); } catch (e) { r = null; } }
         if (!r) throw (l[1] ? 'This is a private chat link. Add your bot to that channel/group (as admin for a channel), set its token and your chat ID in Admin > Telegram Import, then try again.' : 'Could not read that post. ' + (why ? '(' + why + ') ' : '') + 'If it is a private or protected channel, add your bot there as admin and set the bot token and chat ID in Admin > Telegram Import.');
+        if (r.src === 'web') { const bot = !(d.set.tg_token && d.set.tg_chat) ? 'Bot is not set: fill the bot token and your chat ID in Admin > Telegram Import.' : 'Bot could not read it: ' + why + ' (add the bot to that channel/group, as admin for a channel).'; r.warn = (r.warn ? r.warn + ' ' : '') + (r.warn || !r.files.length ? bot : ''); }
         if (!r.text && !r.files.length) throw 'Nothing to copy in that post';
         const tok = C.randomBytes(8).toString('hex'); await kv('SET', 'tgp:' + tok, JSON.stringify(r), 'EX', 900);
         return out(200, { tok, src: r.src, text: r.text.slice(0, 4096), files: r.files.map(f => ({ kind: f.kind, name: f.name, type: f.type, size: f.size })), warn: r.warn || '' });
