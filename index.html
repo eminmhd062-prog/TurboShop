@@ -1,4 +1,5 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Key Shop</title>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
 *{box-sizing:border-box}body{margin:0;background:#05050a;color:#dfe3f0;font:14px system-ui,sans-serif}a{color:#ff2d55}
 .top{display:flex;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid #2a0f22;position:sticky;top:0;background:#05050aee;z-index:5}.top b{color:#ff2d55;letter-spacing:1px}
@@ -138,6 +139,61 @@ td{font-weight:700}code,pre{font-family:ui-monospace,Menlo,Consolas,monospace;fo
 @keyframes ldpl{0%,100%{transform:scale(1);box-shadow:0 0 12px #ff2d55,0 0 28px #ff2d5577,inset 0 0 12px #ff2d5544}50%{transform:scale(1.07);box-shadow:0 0 18px #ff2d55,0 0 50px #ff2d55,inset 0 0 20px #ff2d5588}}
 @keyframes ldtx{0%,100%{opacity:.75}50%{opacity:1}}
 @keyframes ldbar{0%{transform:translateX(-120%)}100%{transform:translateX(380%)}}
+
+/* new theme */
+body{background:#09090b;color:#f4f4f5;font-family:Inter,system-ui,sans-serif;padding-bottom:100px}
+h1,.c h3,.top b{font-family:'Instrument Serif',serif;font-weight:400;letter-spacing:0;color:#fff}
+.c h3{font-size:22px}.big{font-family:'Instrument Serif',serif;font-weight:400;font-size:42px}
+a{color:#e0444f}.top{background:#09090bee;border:0;padding:14px 18px}.top b{font-size:22px}.tl{width:34px;height:34px;object-fit:contain}
+#mb{display:none}.dep,.b{background:#e0444f;border-radius:99px;box-shadow:none}.b.x{background:#27272a}.b.t{background:#e0444f}
+.c,.c.bal{background:#111113;border:1px solid #27272a;border-radius:24px;box-shadow:none;animation-name:none}.c.bal{border-color:#e0444f66}
+input,select,textarea{background:#111113;border-color:#27272a;border-radius:16px;padding:13px 16px}th{color:#a1a1aa}
+#sb{top:auto;left:10px;right:10px;width:auto;height:auto;max-height:70vh;bottom:92px;display:none;background:#141416;border:1px solid #27272a;border-radius:24px;box-shadow:0 10px 40px #000}
+#sb.o{left:10px;display:block}#sb a.on{background:#e0444f22;color:#e0444f}#sb small{color:#71717a}
+#nav{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(14px + env(safe-area-inset-bottom));z-index:10;display:flex;gap:4px;max-width:calc(100% - 24px);overflow-x:auto;padding:8px;background:#141416f2;border:1px solid #27272a;border-radius:99px;backdrop-filter:blur(12px)}
+#nav:empty{display:none}#nav button{flex:none;width:50px;height:46px;border:0;border-radius:99px;background:none;color:#a1a1aa;display:flex;align-items:center;justify-content:center}
+#nav button.on{background:#e0444f1f;color:#e0444f;box-shadow:inset 0 3px 0 #e0444f}#nav svg{width:23px;height:23px;margin:0}
+#fab{bottom:92px}
+.lg{min-height:100vh;flex-direction:column;padding:24px 18px;text-align:center}
+.lg .logo{width:90px;height:90px;background:none;box-shadow:none;animation:none}.lg .logo img{width:100%;height:100%;object-fit:contain}
+.lg h1{font-size:46px;margin:10px 0}.lg h1 i,.dot{color:#e0444f;font-style:normal}.sub{color:#a1a1aa;line-height:1.6;max-width:340px}
+.box{width:100%;max-width:400px;background:#111113;border:1px solid #27272a;border-radius:26px;padding:24px 20px;margin-top:10px}
+.box input{border-radius:99px;padding:16px 20px}.box .b{width:100%;padding:16px;font-size:15px}.box small{display:block;color:#71717a;margin-top:12px}
+
+/* photo match */
+body{background:#09090b}.w{max-width:560px}
+.top{padding:14px 15px;height:74px;gap:18px}.top .tl{width:22px;height:22px;margin-left:1px}
+.tk{background:none;border:0;color:#8b8b90;font:500 11px Inter,sans-serif;letter-spacing:3.5px;text-transform:uppercase;cursor:pointer}
+.pill{background:none;border:1px solid #2a2a2e;border-radius:99px;color:#fff;height:30px;padding:0 15px;font:600 11px Inter,sans-serif;letter-spacing:2.5px;cursor:pointer}
+.lg{min-height:calc(100vh - 74px);justify-content:center;padding:30px 15px}
+.lg .logo{width:40px;height:40px;margin:0 auto 20px}.lg h1{font-size:35px;line-height:1;margin:0 0 14px}
+.sub{font-size:12.5px;line-height:19px;color:#9f9fa5;max-width:270px;margin:0 auto 30px}
+.box{max-width:363px;margin:0;padding:19px;border-radius:19px;border-color:#232327;background:#111113}
+.gg{width:100%;height:41px;border-radius:99px;background:none;border:1px solid #2a2a2e;color:#fff;font:600 12.5px Inter;cursor:pointer}
+.or{display:flex;align-items:center;gap:12px;margin:25px 0;color:#77777d;font:600 9.5px Inter;letter-spacing:3px;text-transform:uppercase}.or:before,.or:after{content:"";flex:1;height:1px;background:#27272a}.or span{background:none;padding:0}
+.box input{height:42px;margin:0 0 9px;padding:0 16px;background:none;border-color:#27272a}
+.box .b{height:41px;padding:0;font-size:12.5px;box-shadow:0 10px 30px #e0444f40}.box small{font-size:10.5px;line-height:14px}
+.new{font-size:11px;color:#77777d;margin-top:22px}.new a{color:#fff;text-decoration:underline}
+.hero{text-align:center;padding:26px 6px 30px}.hero>img{width:44px;height:44px;object-fit:contain}
+.hero .tk{margin:20px 0 14px}.hero h1{font-size:28px;margin:0 0 12px}
+.sb2{display:flex;align-items:center;gap:8px;height:45px;border:1px solid #27272a;border-radius:99px;background:#111113;padding:0 15px;margin-bottom:30px}
+.sb2 input{flex:1;min-width:0;margin:0;padding:0;background:none;border:0;font-size:12.5px}.sb2 button{height:30px;padding:0 14px;font-size:11px;flex:none}
+.shelf{border:1px solid #232327;border-radius:24px;background:#111113;overflow:hidden;margin-bottom:34px;text-align:center}
+.sh{display:flex;justify-content:space-between;align-items:center;padding:13px 15px;border-bottom:1px solid #232327;color:#8b8b90;font-size:10px}.sh b{letter-spacing:3px;color:#9f9fa5}.sh b:before{content:"";display:inline-block;width:22px;height:1px;background:#e0444f;margin:0 8px 3px 0}
+.sr{padding:34px 20px}.sr h2,.sec h2{font:400 24px 'Instrument Serif',serif;margin:0 0 10px}
+.sec{display:flex;gap:12px;align-items:baseline;border-top:1px solid #232327;padding-top:18px}.sec i{color:#e0444f;font-style:normal;font-size:11px}
+#nav{gap:2px;padding:6px;border-radius:24px}#nav button{width:46px;height:34px}#nav button.on{box-shadow:none;position:relative;border-radius:16px}
+#nav button.on:before{content:"";position:absolute;top:-6px;left:5px;right:5px;height:3px;background:#e0444f;box-shadow:0 4px 18px 4px #e0444f88}
+#sb,#sb.o{display:none}#nav{width:max-content;scrollbar-width:none;padding-top:6px}#nav svg{fill:none;stroke:currentColor}#nav button.on:before{top:-6px}
+#ld{background:#09090bf5;backdrop-filter:none;gap:14px}
+.lx{width:66px;height:66px;font-size:44px;text-align:center;animation:lxa 1.4s ease-in-out infinite}.lx img{width:100%;height:100%;object-fit:contain}
+.ln{font:400 32px 'Instrument Serif',serif;color:#fff}
+.ll{position:relative;width:130px;height:3px;border-radius:3px;background:#27272a}.ll i{position:absolute;top:0;left:0;width:40px;height:3px;border-radius:3px;background:#e0444f;box-shadow:0 4px 18px 4px #e0444f88;animation:lla 1.1s ease-in-out infinite alternate}
+@keyframes lxa{50%{transform:translateY(-8px) scale(1.06);filter:drop-shadow(0 12px 16px #e0444faa)}}@keyframes lla{to{left:90px}}
+@media(prefers-reduced-motion:reduce){.lx,.ll i{animation:none}}
+.sr{padding:22px 16px}.sr+.sr{border-top:1px solid #232327}.sr video,.sr iframe{display:block}
+.pl{display:flex;align-items:center;gap:12px;border:1px solid #27272a;border-radius:99px;padding:7px 7px 7px 18px;margin-top:9px;text-align:left}
+.pl span{flex:1;font-weight:600;font-size:13px}.pl small{display:block;color:#77777d;font-weight:400;font-size:10.5px}.pl .b{padding:9px 18px}.pl .b:disabled{background:#27272a;color:#77777d}
 </style></head><body>
 <div class="top" id="top"></div><div id="sb"></div><div class="w" id="v"><div class=ld><span></span><small>Loading…</small></div></div><a id="fab" target="_blank">✈</a>
 <script>
@@ -146,7 +202,7 @@ const $=s=>document.querySelector(s);let PAY=null,CDT=null;let T=localStorage.t|
 
 /* ===== Glow loader logic ===== */
 let LDN=0,LDT=null;
-function ldMarkup(){return `<div class=ldw><div class=ldr></div><div class="ldr b"></div><div class=ldl>${logoH()}</div></div><div class=ldn>${E(CFG.shop||'Loading')}</div><div class=ldb><i></i></div>`}
+function ldMarkup(){return `<div class=lx>${CFG.logo?`<img src="${E(CFG.logo)}" alt="">`:'🔑'}</div><div class=ln>${E(CFG.shop||'Loading')}<span class=dot>.</span></div><div class=ll role=progressbar aria-label=Loading><i></i></div>`}
 function ldShow(){let d=document.getElementById('ld');if(!d){d=document.createElement('div');d.id='ld';document.body.appendChild(d)}d.innerHTML=ldMarkup();requestAnimationFrame(()=>d.classList.add('on'))}
 function ldStart(){LDN++;if(LDN===1)LDT=setTimeout(ldShow,150)}
 function ldEnd(){LDN=Math.max(0,LDN-1);if(LDN===0){clearTimeout(LDT);const d=document.getElementById('ld');if(d)d.classList.remove('on')}}
@@ -177,28 +233,42 @@ const tbl=(h,r)=>`<div class=ov><table><tr>${h.map(x=>`<th>${x}</th>`).join('')}
 const when=t=>new Date(t).toLocaleString([], {dateStyle:'short',timeStyle:'short'});
 async function refCfg(){CFG=await api('cfg');applyBrand()}
 function applyBrand(){document.title=CFG.shop||'Shop';let l=document.querySelector('link[rel=icon]');if(!l){l=document.createElement('link');l.rel='icon';document.head.appendChild(l)}if(CFG.logo)l.href=CFG.logo}
-async function init(){await refCfg();if(CFG.err)return $('#v').innerHTML=`<div class=c><span class=er>${E(CFG.err)}</span></div>`;if(!T)return login();await go('dash')}
+async function init(){await refCfg();if(CFG.err)return $('#v').innerHTML=`<div class=c><span class=er>${E(CFG.err)}</span></div>`;const q=new URLSearchParams(location.search),k=q.get('login');if(k){history.replaceState(null,'',location.pathname);const j=await api('magicin',{k});if(j.t){T=j.t;localStorage.t=T}else say(j.err)}if(!T)return login();await go('dash')}
 const logoH=()=>CFG.logo?`<img src="${E(CFG.logo)}" alt="">`:'🔑',logoMini=()=>CFG.logo?`<img class=tl src="${E(CFG.logo)}" alt=""> `:'';
-function login(reg){
- $('#top').style.display='none';$('#sb').innerHTML='';$('#fab').style.display='none';
- $('#v').innerHTML=`<div class=lg><div class=glow></div><div class=orbs><i></i><i></i><i></i>${Array.from({length:16},(_,i)=>`<b style="left:${(i*29+7)%100}%;animation-delay:${-i*1.1}s;animation-duration:${8+i%5*2}s"></b>`).join('')}</div><div class=lc><div class=logo>${logoH()}</div><h1>${E(CFG.shop)}</h1><p class=tag>${E(CFG.tagline||'Instant keys · Secure wallet · 24/7')}</p><div class=chips><span>⚡ Instant</span><span>🔒 Secure</span><span>🕒 24/7</span></div>
- <div class=tabs><button class="${reg?'':'on'}" onclick="MSG='';login(0)">Login</button><button class="${reg?'on':''}" onclick="MSG='';login(1)">Sign up</button></div>
- ${CFG.google?'<div id=gb style="display:flex;justify-content:center"></div><div class=or><span>or use email</span></div>':''}${MSG}
- <form onsubmit="auth(${!!reg});return false">${reg?'<input id=n placeholder=Name>':''}<input id=e type=email placeholder=Email><input id=p type=password placeholder=Password>${reg?`<input id=r placeholder="Referral code (optional)" value="${E(new URLSearchParams(location.search).get('ref')||'')}">`:''}<button class=b>${reg?'Create account':'Login'}</button></form></div></div>`;MSG='';
+let PW=0;
+function login(){
+ $('#top').style.display='';$('#top').innerHTML=`${logoMini()}<span style=flex:1></span><button class=tk onclick="PW=0;login()">Sign in</button><button class=pill onclick="$('#e').focus()">+ Join</button>`;$('#sb').innerHTML='';$('#fab').style.display='none';
+ const pw=PW||!CFG.mail;
+ $('#v').innerHTML=`<div class=lg><div class=logo>${logoH()}</div><h1>${E(CFG.shop)}<span class=dot>.</span></h1><p class=sub>${pw?E(CFG.tagline||'Sign in to continue.'):'We email you a one-time sign-in link. Click it and you are in — no password to remember.'}</p>
+ <div class=box>${CFG.google?'<div id=gb style="display:flex;justify-content:center"></div><div class=or><span>or by email</span></div>':''}${MSG}
+ <form onsubmit="${pw?'auth(PW==2)':'magic()'};return false">${PW==2?'<input id=n placeholder=Name>':''}<input id=e type=email placeholder="you@example.com" required>${pw?'<input id=p type=password placeholder=Password required><input id=r type=hidden>':''}<button class=b>${pw?(PW==2?'Create account':'Sign in'):'➤ Email me a sign-in link'}</button></form>
+ <small>${pw?`<a onclick="PW=PW==2?1:2;login()">${PW==2?'I already have an account':'Create an account'}</a>${CFG.mail?' · <a onclick="PW=0;login()">Use email link</a>':''}`:'New addresses get an account automatically. <a onclick="PW=1;login()">Use password</a>'}</small></div></div>`;MSG='';
+ $('.lg').insertAdjacentHTML('beforeend','<p class=new>New here? <a onclick="'+(CFG.mail?'$(\'#e\').focus()':'PW=2;login()')+'">Create an account</a>'+(CFG.mail?' — it is the same sign-in link.':'')+'</p>');
+ $('#r')&&($('#r').value=new URLSearchParams(location.search).get('ref')||'');
  if(CFG.google&&!window.google){const s=document.createElement('script');s.src='https://accounts.google.com/gsi/client';s.onload=gbtn;document.head.appendChild(s)}else if(CFG.google)gbtn()}
-function gbtn(){if(!window.google||!$('#gb'))return;google.accounts.id.initialize({client_id:CFG.google,callback:async r=>{const j=await api('google',{credential:r.credential,ref:new URLSearchParams(location.search).get('ref')||''});j.t?(T=j.t,localStorage.t=T,go('dash')):(say(j.err||'Google login failed'),login())}});google.accounts.id.renderButton($('#gb'),{theme:'filled_black',text:'continue_with',size:'large',width:300})}
+function find(){const v=$('#q').value.trim().toLowerCase();document.querySelectorAll('.pr').forEach(e=>e.style.display=e.dataset.n.toLowerCase().includes(v)?'':'none')}
+async function magic(){const j=await api('magic',{email:$('#e').value,ref:new URLSearchParams(location.search).get('ref')||''});say(j.err||'Link sent. Check your email (also spam).',!j.err);login()}
+function nav(){let n=$('#nav');if(!n){n=document.createElement('div');n.id='nav';document.body.appendChild(n)}n.innerHTML='';const L=[...$('#sb').querySelectorAll('a')],adm=TAB=='adm';
+ const add=(html,on,fn)=>{const b=document.createElement('button');b.innerHTML=html;if(on)b.className='on';b.onclick=fn;n.appendChild(b)};
+ L.forEach(a=>{const s=a.querySelector('svg');add(s?s.outerHTML:'•',a.className=='on',()=>a.click());n.lastChild.title=n.lastChild.ariaLabel=a.textContent});
+ const c=n.querySelector('.on');if(c)n.scrollLeft=c.offsetLeft-n.clientWidth/2+c.offsetWidth/2}
+new MutationObserver(nav).observe($('#sb'),{childList:true});
+function gbtn(){if(!window.google||!$('#gb'))return;google.accounts.id.initialize({client_id:CFG.google,callback:async r=>{const j=await api('google',{credential:r.credential,ref:new URLSearchParams(location.search).get('ref')||''});j.t?(T=j.t,localStorage.t=T,go('dash')):(say(j.err||'Google login failed'),login())}});google.accounts.id.renderButton($('#gb'),{theme:'filled_black',text:'continue_with',size:'large',width:Math.min(320,innerWidth-80),shape:'pill'})}
 async function auth(reg){const j=await api(reg?'register':'login',{email:$('#e').value,pw:$('#p').value,name:reg&&$('#n').value,ref:reg&&$('#r').value});if(j.t){T=j.t;localStorage.t=T;go('dash')}else{say(j.err);login(reg)}}
 const IC={"dash": "<rect x=\"3\" y=\"3\" width=\"7\" height=\"9\" rx=\"1.5\"/><rect x=\"14\" y=\"3\" width=\"7\" height=\"5\" rx=\"1.5\"/><rect x=\"14\" y=\"12\" width=\"7\" height=\"9\" rx=\"1.5\"/><rect x=\"3\" y=\"16\" width=\"7\" height=\"5\" rx=\"1.5\"/>", "dep": "<path d=\"M19 7V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2\"/><path d=\"M21 12h-5a2 2 0 0 0 0 4h5z\"/>", "buy": "<circle cx=\"9\" cy=\"20\" r=\"1.5\"/><circle cx=\"18\" cy=\"20\" r=\"1.5\"/><path d=\"M2 3h3l2.7 12.4a2 2 0 0 0 2 1.6h7.7a2 2 0 0 0 2-1.5L21 8H6\"/>", "keys": "<circle cx=\"8\" cy=\"15\" r=\"4\"/><path d=\"M10.8 12.2 20 3M16 7l3 3M14 9l2 2\"/>", "hist": "<circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M12 7v5l3 2\"/>", "sup": "<path d=\"M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z\"/><path d=\"M8.5 12h.01M12 12h.01M15.5 12h.01\"/>", "ref": "<rect x=\"3\" y=\"8\" width=\"18\" height=\"4\" rx=\"1\"/><path d=\"M12 8v13M19 12v8a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-8\"/><path d=\"M7.5 8a2.5 2.5 0 0 1 0-5C11 3 12 8 12 8s1-5 4.5-5a2.5 2.5 0 0 1 0 5\"/>", "api": "<path d=\"m8 8-5 4 5 4M16 8l5 4-5 4M14 5l-4 14\"/>", "prof": "<circle cx=\"12\" cy=\"8\" r=\"4\"/><path d=\"M4 21a8 8 0 0 1 16 0\"/>", "adm": "<circle cx=\"12\" cy=\"12\" r=\"3\"/><path d=\"M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1\"/>", "out": "<path d=\"M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9\"/>", "brand": "<path d=\"m12 3 2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.5 6.6 19.5l1.2-6L3.3 9.3l6.1-.7z\"/>", "deps": "<rect x=\"2\" y=\"5\" width=\"20\" height=\"14\" rx=\"2\"/><path d=\"M2 10h20\"/>", "held": "<path d=\"M6 2h12M6 22h12M7 2v4l5 6-5 6v4M17 2v4l-5 6 5 6v4\"/>", "cats": "<path d=\"m12 3 9 5-9 5-9-5z\"/><path d=\"m3 13 9 5 9-5\"/>", "prods": "<path d=\"M21 8 12 3 3 8v8l9 5 9-5z\"/><path d=\"m3 8 9 5 9-5M12 13v8\"/>", "plans": "<path d=\"M3 3h8l10 10-8 8L3 11z\"/><circle cx=\"7.5\" cy=\"7.5\" r=\"1.5\"/>", "gen": "<path d=\"M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12\"/><circle cx=\"16\" cy=\"6\" r=\"2\"/><circle cx=\"10\" cy=\"12\" r=\"2\"/><circle cx=\"18\" cy=\"18\" r=\"2\"/>", "links": "<path d=\"M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1\"/><path d=\"M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1\"/>", "pay": "<path d=\"M13 2 4 14h7l-1 8 9-12h-7z\"/>", "google": "<rect x=\"4\" y=\"11\" width=\"16\" height=\"10\" rx=\"2\"/><path d=\"M8 11V7a4 4 0 0 1 8 0v4\"/>", "rs": "<circle cx=\"6\" cy=\"12\" r=\"2.5\"/><circle cx=\"18\" cy=\"6\" r=\"2.5\"/><circle cx=\"18\" cy=\"18\" r=\"2.5\"/><path d=\"m8.2 10.8 7.6-3.6M8.2 13.2l7.6 3.6\"/>", "earn": "<circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M9 15l6-6\"/><circle cx=\"9\" cy=\"9\" r=\"1\"/><circle cx=\"15\" cy=\"15\" r=\"1\"/>", "mt": "<path d=\"M14.7 6.3a4 4 0 0 0-5.4 5.1L3 17.7 6.3 21l6.3-6.3a4 4 0 0 0 5.1-5.4l-2.6 2.6-2.4-.6-.6-2.4z\"/>", "users": "<circle cx=\"9\" cy=\"8\" r=\"3.5\"/><path d=\"M2 21a7 7 0 0 1 14 0M17 4.5a3.5 3.5 0 0 1 0 7M22 21a7 7 0 0 0-4-6.3\"/>", "tix": "<path d=\"M3 8a2 2 0 0 0 0 8v3h18v-3a2 2 0 0 1 0-8V5H3z\"/><path d=\"M13 5v14\"/>", "file": "<path d=\"M12 3v12M7 10l5 5 5-5M4 21h16\"/>"};const ic=k=>`<i class=mi><svg viewBox="0 0 24 24" fill=none stroke-width=2 stroke-linecap=round stroke-linejoin=round>${IC[k]||''}</svg></i>`;
 const MENU=[['dash','Dashboard'],['dep','Deposit'],['buy','Buy Keys'],['keys','My Keys'],['hist','History'],['sup','Support Ticket'],['ref','Refer And Earn Money'],['api','Reseller API']];
 async function go(t){TAB=t;$('#top').style.display='';$('#sb').classList.remove('o');const m=await api('me');if(m.maint){$('#v').innerHTML=`<div class=c>${E(CFG.maint_msg)}</div>`;return}if(!m.u)return;ME=m;
  if(m.adm){TAB='adm';$('#top').innerHTML=`<button id=mb onclick="$('#sb').classList.toggle('o')">☰</button>${logoMini()}<b>${E(CFG.shop)} · ADMIN</b>`;$('#sb').innerHTML=`<b style=color:#ff2d55>${E(CFG.shop)} · ADMIN</b><hr style="border-color:#222">${AM.map(([k,n])=>`<a class="${SUB==k?'on':''}" onclick="SUB='${k}';go('adm')">${ic(k)}${n}</a>`).join('')}<a onclick="T='';localStorage.t='';MSG='';login()" style=color:#ff4d6d>${ic('out')}Logout</a>`;$('#fab').style.display='none';$('#v').innerHTML=MSG+await admView();MSG='';return}
- $('#top').innerHTML=`<button id=mb onclick="$('#sb').classList.toggle('o')">☰</button>${logoMini()}<b>${E(CFG.shop)}</b><span style=flex:1></span><button class=dep onclick="go('how')">HOW TO DEPOSIT?</button>`;
+ $('#top').innerHTML=`${logoMini()}<span style=flex:1></span><button class=tk onclick="go('how')">₹${m.u.balance}</button><button class=pill onclick="go('dep')">+ Deposit</button>`;
  $('#sb').innerHTML=`${logoMini()}<b style=color:#ff2d55>${E(CFG.shop)}</b><hr style="border-color:#222">${MENU.map(([k,n])=>`<a class="${TAB==k?'on':''}" onclick="go('${k}')">${ic(k)}${n}</a>`).join('')}<small>ACCOUNT</small><a class="${TAB=='prof'?'on':''}" onclick="go('prof')">${ic('prof')}My Profile</a>${m.adm?`<a class="${TAB=='adm'?'on':''}" onclick="go('adm')">${ic('adm')}Admin Panel</a>`:''}<a onclick="T='';localStorage.t='';MSG='';login()" style=color:#ff4d6d>${ic('out')}Logout</a>`;
  const f=$('#fab');if(CFG.support){f.href=CFG.support;f.style.display='flex'}
  $('#v').innerHTML=MSG+await view(m);MSG='';if(TAB=='adm')admBind();countUp()}
 function countUp(){document.querySelectorAll('.big').forEach(e=>{const m=e.textContent.match(/^(₹?)(-?\d+)$/);if(!m)return;const n=+m[2],p=m[1],t0=performance.now();(function f(t){const k=Math.min(1,(t-t0)/900);e.textContent=p+Math.round(n*(1-Math.pow(1-k,3)));if(k<1)requestAnimationFrame(f)})(t0)})}
 async function view(m){const u=m.u,s=m.st;
- if(TAB=='dash')return `<div class="c bal cen"><span class=lbl>YOUR CURRENT BALANCE</span><div class=big>₹${u.balance}</div></div><div class=c><small>${E((CFG.welcome||'').replace('{shop}',CFG.shop).replace('{name}',u.name))}</small></div><div class=g><div class=c><div class=big>${s.ds}</div><span class=lbl>Today sales</span></div><div class=c><div class=big>${s.ms}</div><span class=lbl>Month sell</span></div><div class=c><div class=big>₹${s.dr}</div><span class=lbl>Today revenue</span></div><div class=c><div class=big>₹${s.mr}</div><span class=lbl>Monthly revenue</span></div></div>${CFG.drops?`<div class=c><a class="b" href="${E(CFG.drops)}" target=_blank rel=noopener>📁 ${E(CFG.drops_label||'Update File')}</a></div>`:''}<div class=c><h3>🏆 5 TOP SELLERS</h3>${tbl(['Rank','User','Keys'],m.top.map((x,i)=>['#'+(i+1),E(x.name),x.n]))}</div>`;
+ if(TAB=='dash'){const c=await api('catalog');return `<div class=hero>${CFG.logo?`<img src="${E(CFG.logo)}" alt="">`:''}<div class=tk>${E(CFG.shop)}</div><h1>Keys, plans and updates<span class=dot>.</span></h1><p class=sub>${E((CFG.welcome||'').replace('{shop}',CFG.shop).replace('{name}',u.name))}</p></div>
+ <form class=sb2 onsubmit="find();return false"><span>⌕</span><input id=q placeholder="Search products"><button class=b>Search →</button></form>
+ <div class=shelf><div class=sh><b>PUBLISHED BY THE STORE</b><span>${c.prods.length?c.prods.length+' live':'Opening soon'}</span></div>${c.prods.length?c.prods.map(p=>`<div class="sr pr" data-n="${E(p.name)}"><h2>${E(p.name)}</h2>${p.maint?'<p class=er>Under maintenance</p>':''}${vid(p.video)}${c.plans.filter(x=>x.prod==p.id).map(x=>{const out=x.api?!x.stock:!(x.stock>0);return `<div class=pl><span>${E(x.name)}<small>${out?'Out of stock':'In stock'}</small></span><b>₹${+x.price}</b><button class=b ${p.maint||out?'disabled':''} onclick="buy(${+x.id})">Buy</button></div>`}).join('')}</div>`).join(''):'<div class=sr><h2>The shelf is open.</h2><p class=sub>Nothing has been published yet.</p></div>'}</div>
+ <div class=sec><i>01</i><h2>Your activity</h2></div><div class=g><div class=c><div class=big>${s.ds}</div><span class=lbl>Today</span></div><div class=c><div class=big>${s.ms}</div><span class=lbl>This month</span></div></div>`}
  if(TAB=='how')return `<div class=c><h3>HOW TO DEPOSIT</h3><p style=white-space:pre-wrap>${E(CFG.howto)}</p><button class=b onclick="go('dep')">Go to Deposit</button></div>`;
  if(TAB=='dep'){const o=await api('orders');if(PAY&&!ATM)startAuto();if(!CFG.gw)return `<div class=c><h3>DEPOSIT</h3>Payment gateway is not set up yet.</div>`;
   return `<div class=c><h3>ADD BALANCE</h3>${PAY?`<div class=cen><div class=qw onclick="openUpi()" title="Tap to pay"><i></i><i></i><i></i><i></i><img src="${PAY.qr}" alt="UPI QR"></div><a class="b bl" download="upi-qr-${E(PAY.id)}.png" href="${PAY.qr}">⬇ Download QR</a><button class="b bl o" onclick="openUpi()">📱 Open UPI</button><div class=amt>₹${PAY.amt}</div><span class=lbl>Order ${E(PAY.id)} · expires in <b id=cd></b></span><p>Tap <b>Open UPI</b> to pay with any UPI app on this device (or scan the QR from another phone). Pay the <b>exact amount</b>, then enter the UTR / Transaction ID below to verify.</p></div><input id=ut placeholder="UTR / Transaction ID"><button class=b onclick="payVer()">Verify Payment</button> <button class="b x" onclick="payCancel()">Cancel</button><p class=lbl style="margin-top:12px;text-transform:none">⏳ Auto-detecting your payment. After paying, come back to this page and your balance will be added automatically.</p>`:`<span class=lbl>Min ₹${E(CFG.min)} · Max ₹${E(CFG.max)} · Instant auto-credit</span><input id=am type=number placeholder="Amount (₹)"><button class=b onclick="payNew()">Generate QR</button><button class="b t" onclick="payNew(1)" style="margin-top:10px">📱 Open UPI App</button><span class=lbl style="margin-top:8px;text-transform:none">Opens PhonePe, Google Pay, Paytm or any UPI app on your phone with the amount filled in. Your balance is added automatically after you pay.</span>`}</div><div class=c><h3>YOUR PAYMENTS</h3>${tbl(['Time','₹','UTR','Status'],o.dp.map(x=>[when(x.ts||x.created),x.amt,E(x.utr||'-'),x.st]))}</div>`}
