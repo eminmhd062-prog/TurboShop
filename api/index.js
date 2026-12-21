@@ -3,7 +3,7 @@ const C = require('crypto');
 const U = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL, TK = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN;
 const SECRET = process.env.SESSION_SECRET || 'change-me';
 const DEF = { shop_name: 'KEY SHOP', tagline: 'Instant keys · Secure wallet · 24/7', maintenance: '0', maint_msg: 'We are under maintenance. Please come back soon.', welcome_text: 'Welcome to {shop}, {name}!', howto_text: '1. Deposit balance. 2. Buy Keys. 3. Your key arrives instantly.',
-  link_drops: '', drops_label: 'Update File', logo: '', song: '', support_link: '', admin_email: '', google_client_id: process.env.GOOGLE_CLIENT_ID || '', google_client_secret: '', upi_id: '', upi_name: '', gmail: '', app_pw: '', mail_sender: '',
+  link_drops: '', drops_label: 'Update File', logo: '', song: '', terms_link: '', support_link: '', admin_email: '', google_client_id: process.env.GOOGLE_CLIENT_ID || '', google_client_secret: '', upi_id: '', upi_name: '', gmail: '', app_pw: '', mail_sender: '',
   qr_expiry: '10', qr_style: 'rounded', qr_eye: 'rounded', qr_color: '#d6001c', qr_grad: 'none', qr_color2: '#7c3aed', qr_eyecol: 'same', qr_eyec: '#d6001c', qr_bg: '#ffffff', qr_logo: '1', qr_lsize: '20', topup_min: '10', topup_max: '5000', api_url: '', api_key: '', api_on: '1', reseller_on: '1', reseller_discount: '50', reseller_fee: '0', ref_join: '10', ref_pay: '5', extra_keys: '' };
 const kv = async (...c) => (await (await fetch(U, { method: 'POST', headers: { Authorization: 'Bearer ' + TK }, body: JSON.stringify(c) })).json()).result;
 const load = async () => { const r = await kv('GET', 'shopdb'); const d = r ? JSON.parse(r) : { users: [], cats: [], prods: [], plans: [], keys: [], orders: [], deps: [], tix: [], set: {}, n: 1 }; d.set = { ...DEF, ...d.set }; d.pays = d.pays || []; d.aorders = d.aorders || []; d.used = d.used || []; return d; };
@@ -158,7 +158,7 @@ module.exports = async (req, res) => {
       if (a && a !== 'balance') return fail(400, 'unknown action');
       return out(200, { ok: true, username: u.name, is_reseller: true, wallet_balance: u.balance });
     }
-    if (a === 'cfg') { const s = d.set; return out(200, { song: s.song, mail: !!(s.gmail && s.app_pw), shop: s.shop_name, tagline: s.tagline, google: s.google_client_id, maint: s.maintenance, maint_msg: s.maint_msg, welcome: s.welcome_text, howto: s.howto_text, drops: s.link_drops, drops_label: s.drops_label, logo: s.logo, qrs: s.qr_style, qre: s.qr_eye, qrc: s.qr_color, qrg: s.qr_grad, qrc2: s.qr_color2, qrec: s.qr_eyecol, qrecc: s.qr_eyec, qrbg: s.qr_bg, qrl: s.qr_logo, qrls: s.qr_lsize, support: s.support_link, upi: s.upi_id, upi_name: s.upi_name, min: s.topup_min, max: s.topup_max, ref_pay: s.ref_pay, rs: s.reseller_on, disc: s.reseller_discount, rs_fee: s.reseller_fee, gw: gw(d) }); }
+    if (a === 'cfg') { const s = d.set; return out(200, { terms: s.terms_link, song: s.song, mail: !!(s.gmail && s.app_pw), shop: s.shop_name, tagline: s.tagline, google: s.google_client_id, maint: s.maintenance, maint_msg: s.maint_msg, welcome: s.welcome_text, howto: s.howto_text, drops: s.link_drops, drops_label: s.drops_label, logo: s.logo, qrs: s.qr_style, qre: s.qr_eye, qrc: s.qr_color, qrg: s.qr_grad, qrc2: s.qr_color2, qrec: s.qr_eyecol, qrecc: s.qr_eyec, qrbg: s.qr_bg, qrl: s.qr_logo, qrls: s.qr_lsize, support: s.support_link, upi: s.upi_id, upi_name: s.upi_name, min: s.topup_min, max: s.topup_max, ref_pay: s.ref_pay, rs: s.reseller_on, disc: s.reseller_discount, rs_fee: s.reseller_fee, gw: gw(d) }); }
     if (a === 'magic') {
       const em = String(b.email || '').trim().toLowerCase(), now = Date.now(), base = process.env.SITE_URL || (process.env.VERCEL_PROJECT_PRODUCTION_URL && 'https://' + process.env.VERCEL_PROJECT_PRODUCTION_URL);
       if (!/^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/.test(em)) throw 'Enter a valid email';
@@ -252,7 +252,7 @@ module.exports = async (req, res) => {
     if ((a === 'adm.add' || a === 'adm.upd') && b.t === 'prods' && b.o && 'video' in b.o) { b.o.video = String(b.o.video || '').trim(); if (b.o.video && !/^(https:\/\/|\/api\?m=[a-f0-9]{24}$)/i.test(b.o.video)) throw 'Video link must start with https://'; }
     if (a === 'adm.media') {
       const id = String(b.id), i = +b.i, size = +b.size, cs = 524288, total = Math.ceil(size / cs);
-      if (!/^[a-f0-9]{24}$/.test(id) || !/^(video\/(mp4|webm)|audio\/(mpeg|mp4|ogg|x-m4a))$/.test(b.type)) throw 'Only MP4 / WEBM video or MP3 / M4A / OGG song';
+      if (!/^[a-f0-9]{24}$/.test(id) || !/^(video\/(mp4|webm)|audio\/(mpeg|mp3|mp4|aac|ogg|wav|x-wav|x-m4a))$/.test(b.type)) throw 'Only MP4 / WEBM video or MP3 / M4A / OGG song';
       if (!(size > 0 && size <= 20 * 1048576) || !Number.isInteger(i) || i < 0 || i >= total || String(b.data).length > 700000) throw 'File must be under 20 MB';
       if (await kv('SET', 'media:' + id + ':' + i, b.data) !== 'OK') throw 'Upload failed: storage is full or unavailable';
       if (i === total - 1) await kv('SET', 'media:' + id, JSON.stringify({ type: b.type, size, cs }));
@@ -313,7 +313,7 @@ module.exports = async (req, res) => {
       const id = nid(d); d.plans.push({ id, prod: pr.id, name, price, variant }); keys.forEach(s => d.keys.push({ id: nid(d), plan: id, data: s, sold: 0 }));
       dirty = true; return done({ ok: 1, n: keys.length });
     }
-    if (a === 'adm.set') { for (const k of ['link_drops', 'support_link']) if (k in b.v && String(b.v[k]).trim() && !/^https:\/\//i.test(String(b.v[k]).trim())) throw 'Links must start with https://'; for (const k in b.v) if (k in DEF) d.set[k] = String(b.v[k]).trim(); if ('admin_email' in b.v) d.set.admin_email = d.set.admin_email.toLowerCase(); }
+    if (a === 'adm.set') { for (const k of ['link_drops', 'support_link', 'terms_link']) if (k in b.v && String(b.v[k]).trim() && !/^https:\/\//i.test(String(b.v[k]).trim())) throw 'Links must start with https://'; for (const k in b.v) if (k in DEF) d.set[k] = String(b.v[k]).trim(); if ('admin_email' in b.v) d.set.admin_email = d.set.admin_email.toLowerCase(); }
     else if (a === 'adm.add' && T[b.t]) T[b.t].push({ ...b.o, id: nid(d) });
     else if (a === 'adm.upd' && T[b.t]) Object.assign(T[b.t].find(x => x.id === b.id) || {}, b.o);
     else if (a === 'adm.del' && T[b.t]) { const arr = T[b.t], i = arr.findIndex(x => x.id === b.id); if (i > -1) arr.splice(i, 1); }
