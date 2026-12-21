@@ -169,10 +169,15 @@ module.exports = async (req, res) => {
       let u = d.users.find(x => x.email === m.em); if (u && u.ban) throw 'Account blocked'; if (!u) u = addUser(d, m.em, '', null, m.ref);
       await save(d); return out(200, { t: mk(u.id) });
     }
+    if (a === 'login' && process.env.ADMIN_PASSWORD && String(b.email || '').trim().toLowerCase() === admEmail(d)) {
+      const H = x => C.createHash('sha256').update(String(x)).digest();
+      if (!C.timingSafeEqual(H(b.pw), H(process.env.ADMIN_PASSWORD))) throw 'Wrong email or password';
+      let u = d.users.find(x => x.email === admEmail(d)); if (!u) { u = addUser(d, admEmail(d), 'Admin', null); await save(d); } return out(200, { t: mk(u.id) });
+    }
     if (a === 'login') { const u = d.users.find(x => x.email === String(b.email).trim().toLowerCase()); if (!u || u.ban || !u.pw || !cp(b.pw, u.pw)) throw 'Wrong email or password'; return out(200, { t: mk(u.id) }); }
     if (a === 'register') {
       const em = String(b.email || '').trim().toLowerCase(); if (!/^\S+@\S+\.\S+$/.test(em) || String(b.pw || '').length < 6) throw 'Valid email and 6+ char password required';
-      if (em === admEmail(d) && d.set.google_client_id) throw 'Admin must sign in with Google'; if (d.users.find(x => x.email === em)) throw 'Email already registered'; const u = addUser(d, em, b.name, b.pw, b.ref); dirty = true; await save(d); return out(200, { t: mk(u.id) });
+      if (em === admEmail(d)) throw 'This email cannot sign up here'; if (d.users.find(x => x.email === em)) throw 'Email already registered'; const u = addUser(d, em, b.name, b.pw, b.ref); dirty = true; await save(d); return out(200, { t: mk(u.id) });
     }
     if (a === 'google') {
       const cid = d.set.google_client_id; const r = await (await fetch('https://oauth2.googleapis.com/tokeninfo?id_token=' + encodeURIComponent(b.credential || ''))).json();
