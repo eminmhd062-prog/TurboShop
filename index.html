@@ -246,19 +246,22 @@ function qrPreset(i){const p=QP[i],set=(k,v)=>{const el=document.querySelector('
 const E=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const QUIET=['payauto'];
 const READ=['me','catalog','orders','tix'],MEM=new Map();let SEQ=0;
-function api(a,d={}){if(!READ.includes(a)){const p=raw(a,d);if(a!=='cfg'&&a!=='payauto')p.finally(()=>MEM.clear());else if(a==='payauto')p.then(j=>{if(j&&j.st==='paid')MEM.clear()});return p}
+function api(a,d={},bg){if(!READ.includes(a)){const p=raw(a,d);if(a!=='cfg'&&a!=='payauto')p.finally(()=>MEM.clear());else if(a==='payauto')p.then(j=>{if(j&&j.st==='paid')MEM.clear()});return p}
  const key=a+JSON.stringify(d)+T,c=MEM.get(key);
  const fetchIt=quiet=>raw(a,d,quiet).then(j=>{if(!j||j.err)MEM.delete(key);else MEM.set(key,{j,s:JSON.stringify(j),t:Date.now()});return j});
- if(!c)return fetchIt(false);
+ if(!c)return fetchIt(bg);
  if(Date.now()-c.t>5000){c.t=Date.now();fetchIt(true).then(j=>{const e=document.activeElement;if(j&&!j.err&&JSON.stringify(j)!==c.s&&!(e&&/INPUT|TEXTAREA|SELECT/.test(e.tagName))&&![...document.querySelectorAll('video')].some(v=>!v.paused))go(TAB)})}
  return Promise.resolve(c.j)}
-async function raw(a,d={},quiet){const q=quiet||QUIET.includes(a);if(!q)ldStart();try{const r=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json',Authorization:T},body:JSON.stringify({a,...d})});const j=await r.json();if(j.err==='login'){T='';localStorage.t='';return login()}return j}catch(e){return{err:'Network error'}}finally{if(!q)ldEnd()}}
+async function raw(a,d={},quiet){const q=quiet||QUIET.includes(a);if(!q)ldStart();const read=READ.includes(a)||a==='cfg';try{for(let n=0;;n++){const c=new AbortController(),tm=setTimeout(()=>c.abort(),read?15000:65000);
+ try{const r=await fetch('/api',{method:'POST',signal:c.signal,headers:{'Content-Type':'application/json',Authorization:T},body:JSON.stringify({a,...d})});const x=await r.json();if(x.err==='login'){T='';localStorage.t='';return login()}return x}
+ catch(e){if(read&&n<1)continue;return{err:c.signal.aborted?'Server is slow. Please try again.':'Network error. Please try again.'}}finally{clearTimeout(tm)}}}finally{if(!q)ldEnd()}}
+const retry=m=>{$('#v').innerHTML=`<div class=c><span class=er>${E(m||'Could not load.')}</span><button class=b onclick="TAB?go(TAB):init()">Try again</button></div>`};
 const say=(m,ok)=>{MSG=`<div class=c><span class=${ok?'ok':'er'}>${E(m)}</span></div>`};
 const tbl=(h,r)=>`<div class=ov><table><tr>${h.map(x=>`<th>${x}</th>`).join('')}</tr>${r.map(x=>`<tr>${x.map(c=>`<td>${c}</td>`).join('')}</tr>`).join('')}</table></div>`;
 const when=t=>new Date(t).toLocaleString([], {dateStyle:'short',timeStyle:'short'});
 async function refCfg(){CFG=await api('cfg');applyBrand()}
 function applyBrand(){document.title=CFG.shop||'Shop';let l=document.querySelector('link[rel=icon]');if(!l){l=document.createElement('link');l.rel='icon';document.head.appendChild(l)}if(CFG.logo)l.href=CFG.logo}
-async function init(){await refCfg();if(CFG.err)return $('#v').innerHTML=`<div class=c><span class=er>${E(CFG.err)}</span></div>`;const q=new URLSearchParams(location.search),k=q.get('login');if(k){history.replaceState(null,'',location.pathname);const j=await api('magicin',{k});if(j.t){T=j.t;localStorage.t=T}else say(j.err)}music();if(!T)return login();await go('dash')}
+async function init(){await refCfg();if(CFG.err)return retry(CFG.err);const q=new URLSearchParams(location.search),k=q.get('login');if(k){history.replaceState(null,'',location.pathname);const j=await api('magicin',{k});if(j.t){T=j.t;localStorage.t=T}else say(j.err)}music();if(!T)return login();await go('dash')}
 const logoH=()=>CFG.logo?`<img src="${E(CFG.logo)}" alt="">`:'🔑',logoMini=()=>CFG.logo?`<img class=tl src="${E(CFG.logo)}" alt=""> `:'';
 let PW=1;
 function login(){
@@ -286,12 +289,12 @@ const IC={"dash": "<rect x=\"3\" y=\"3\" width=\"7\" height=\"9\" rx=\"1.5\"/><r
 IC.bulk='<path d="M12 16V4M7 9l5-5 5 5M4 20h16"/>';
 const ic=k=>`<i class=mi><svg viewBox="0 0 24 24" fill=none stroke-width=2 stroke-linecap=round stroke-linejoin=round>${IC[k]||''}</svg></i>`;
 const MENU=[['dash','Dashboard'],['dep','Deposit'],['buy','Buy Keys'],['keys','My Keys'],['hist','History'],['sup','Support Ticket'],['ref','Refer And Earn Money'],['api','Reseller API']];
-async function go(t){const my=++SEQ,same=TAB===t;TAB=t;$('#top').style.display='';$('#sb').classList.remove('o');const m=await api('me');if(my!==SEQ||!m)return;if(m.maint){$('#v').innerHTML=`<div class=c>${E(CFG.maint_msg)}</div>`;return}if(!m.u)return;ME=m;
+async function go(t){const my=++SEQ,same=TAB===t;TAB=t;$('#top').style.display='';$('#sb').classList.remove('o');const m=await api('me');if(my!==SEQ||!m)return;if(m.maint){$('#v').innerHTML=`<div class=c>${E(CFG.maint_msg)}</div>`;return}if(!m.u){if(T)retry(m.err);return}ME=m;
  if(m.adm){TAB='adm';$('#top').innerHTML=`<button id=mb onclick="$('#sb').classList.toggle('o')">☰</button>${logoMini()}<b>${E(CFG.shop)} · ADMIN</b>`;$('#sb').innerHTML=`<b style=color:#ff2d55>${E(CFG.shop)} · ADMIN</b><hr style="border-color:#222">${AM.map(([k,n])=>`<a class="${SUB==k?'on':''}" onclick="SUB='${k}';go('adm')">${ic(k)}${n}</a>`).join('')}<a onclick="T='';localStorage.t='';MSG='';login()" style=color:#ff4d6d>${ic('out')}Logout</a>`;$('#fab').style.display='none';$('#v').innerHTML=MSG+await admView();MSG='';return}
  $('#top').innerHTML=`${logoMini()}<span style=flex:1></span><button class=tk onclick="go('how')">₹${m.u.balance}</button><button class=pill onclick="go('dep')">+ Deposit</button>`;
  $('#sb').innerHTML=`${logoMini()}<b style=color:#ff2d55>${E(CFG.shop)}</b><hr style="border-color:#222">${MENU.map(([k,n])=>`<a class="${TAB==k?'on':''}" onclick="go('${k}')">${ic(k)}${n}</a>`).join('')}<small>ACCOUNT</small><a class="${TAB=='prof'?'on':''}" onclick="go('prof')">${ic('prof')}My Profile</a>${m.adm?`<a class="${TAB=='adm'?'on':''}" onclick="go('adm')">${ic('adm')}Admin Panel</a>`:''}<a onclick="T='';localStorage.t='';MSG='';login()" style=color:#ff4d6d>${ic('out')}Logout</a>`;
  const f=$('#fab');if(CFG.support){f.href=CFG.support;f.style.display='flex'}
- const html=await view(m);if(my!==SEQ)return;$('#v').innerHTML=MSG+html;MSG='';if(!same)scrollTo(0,0);if(!MEM.warm){MEM.warm=1;['catalog','orders','tix'].forEach(a=>api(a))}if(TAB=='adm')admBind();countUp()}
+ let html;try{html=await view(m)}catch(e){if(my===SEQ)retry('This page could not load.');return}if(my!==SEQ)return;$('#v').innerHTML=MSG+html;MSG='';if(!same)scrollTo(0,0);if(!MEM.warm){MEM.warm=1;['catalog','orders','tix'].forEach(a=>api(a,{},true))}if(TAB=='adm')admBind();countUp()}
 function countUp(){document.querySelectorAll('.big').forEach(e=>{const m=e.textContent.match(/^(₹?)(-?\d+)$/);if(!m)return;const n=+m[2],p=m[1],t0=performance.now();(function f(t){const k=Math.min(1,(t-t0)/900);e.textContent=p+Math.round(n*(1-Math.pow(1-k,3)));if(k<1)requestAnimationFrame(f)})(t0)})}
 async function view(m){const u=m.u,s=m.st;
  if(TAB=='dash'){const c=await api('catalog');return `<div class=hero>${CFG.logo?`<img src="${E(CFG.logo)}" alt="">`:''}<div class=tk>${E(CFG.shop)}</div><h1>Keys, plans and updates<span class=dot>.</span></h1><p class=sub>${E((CFG.welcome||'').replace('{shop}',CFG.shop).replace('{name}',u.name))}</p></div>
