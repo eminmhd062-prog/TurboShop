@@ -85,6 +85,62 @@ async function claim(d, ref, p) {
     return result;
   } finally { lock.release(); await c.logout().catch(() => { }); }
 }
+// ---------- Telegram post import (paste a t.me link -> ask what to copy -> post) ----------
+const TGL = /^(?:https?:\/\/)?(?:www\.)?(?:t|telegram)\.me\/(?:s\/)?(c\/)?([A-Za-z0-9_]+)(?:\/\d+)?\/(\d+)\/?(?:[?#].*)?$/i;
+const TG_MAX = 20 * 1048576, TG_HOST = /(^|\.)(telesco\.pe|cdn-telegram\.org|telegram\.org|t\.me|telegram\.me)$/i;
+const tgCall = async (tk, m, body) => { const j = await (await fetch('https://api.telegram.org/bot' + tk + '/' + m, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(20000) })).json(); if (!j.ok) throw String(j.description || 'Telegram error'); return j.result; };
+const safeType = (t, size) => (!/^(video\/(mp4|webm)|audio\/(mpeg|mp4|aac|ogg|wav)|image\/(png|jpeg|gif|webp))$/.test(t) || (/^image/.test(t) && size > 4e6)) ? 'application/octet-stream' : t;
+function tgMark(text, ents) { // Telegram entities -> our own post markup
+  const W = { bold: ['**', '**'], italic: ['__', '__'], underline: ['++', '++'], strikethrough: ['~~', '~~'], code: ['`', '`'], pre: ['```\n', '\n```'], blockquote: ['[quote]', '[/quote]'], expandable_blockquote: ['[menu=Read more]', '[/menu]'], spoiler: ['||', '||'] }, ins = [];
+  for (const e of ents || []) { const w = e.type === 'text_link' ? ['[', '](' + e.url + ')'] : W[e.type]; if (w) ins.push([e.offset, 1, w[0], e.length], [e.offset + e.length, 0, w[1], -e.length]); }
+  ins.sort((x, y) => y[0] - x[0] || y[1] - x[1] || x[3] - y[3]); for (const [at, , s] of ins) text = text.slice(0, at) + s + text.slice(at); return text;
+}
+async function tgViaBot(d, l) { // works for any chat the bot can see (channel/group where the bot was added). Needs bot token + your chat ID.
+  const tk = d.set.tg_token, chat = d.set.tg_chat;
+  const msg = await tgCall(tk, 'forwardMessage', { chat_id: chat, from_chat_id: (l[1] ? '-100' : '@') + l[2], message_id: +l[3], disable_notification: true });
+  const f = msg.document || msg.video || msg.audio || msg.voice || msg.animation || msg.video_note || (msg.photo && msg.photo[msg.photo.length - 1]), files = [];
+  if (f) files.push({ kind: msg.photo ? 'photo' : (msg.video || msg.video_note || msg.animation) ? 'video' : (msg.audio || msg.voice) ? 'audio' : 'file', name: f.file_name || (msg.photo ? 'photo.jpg' : (msg.video || msg.video_note || msg.animation) ? 'video.mp4' : msg.voice ? 'voice.ogg' : 'file'), type: msg.photo ? 'image/jpeg' : f.mime_type || (msg.video_note ? 'video/mp4' : ''), size: f.file_size || 0, tg: f.file_id });
+  return { src: 'bot', text: tgMark(msg.text || msg.caption || '', msg.entities || msg.caption_entities), files };
+}
+const dec = s => String(s).replace(/&(#x[0-9a-f]+|#\d+|lt|gt|amp|quot|apos|nbsp);/gi, (m, x) => { x = x.toLowerCase(); if (x[0] === '#') { const n = x[1] === 'x' ? parseInt(x.slice(2), 16) : +x.slice(1); try { return String.fromCodePoint(n); } catch { return ''; } } return { lt: '<', gt: '>', amp: '&', quot: '"', apos: "'", nbsp: ' ' }[x]; });
+function htmlMark(h) { // t.me preview HTML -> our own post markup
+  const pre = [];
+  h = h.replace(/<i class="emoji"[^>]*>(?:<b>)?([\s\S]*?)(?:<\/b>)?<\/i>/gi, '$1').replace(/<tg-emoji[^>]*>([\s\S]*?)<\/tg-emoji>/gi, '$1')
+    .replace(/<pre[^>]*>([\s\S]*?)<\/pre>/gi, (m, x) => '\u0001' + (pre.push('```\n' + dec(x.replace(/<[^>]+>/g, '')) + '\n```') - 1) + '\u0001').replace(/<br\s*\/?>/gi, '\n');
+  const W = { b: ['**', '**'], strong: ['**', '**'], i: ['__', '__'], em: ['__', '__'], u: ['++', '++'], s: ['~~', '~~'], del: ['~~', '~~'], strike: ['~~', '~~'], code: ['`', '`'], blockquote: ['[quote]', '[/quote]'], 'tg-spoiler': ['||', '||'] };
+  h = h.replace(/<a\s[^>]*?href="([^"]*)"[^>]*>([\s\S]*?)<\/a>/gi, (m, u, t) => { u = dec(u); const tx = t.replace(/<[^>]+>/g, ''); return /^https:\/\//i.test(u) && dec(tx).trim() !== u ? '[' + tx + '](' + u + ')' : tx; })
+    .replace(/<(\/?)(b|strong|i|em|u|s|del|strike|code|blockquote|tg-spoiler)(?:\s[^>]*)?>/gi, (m, c, t) => W[t.toLowerCase()][c ? 1 : 0]).replace(/<[^>]+>/g, '');
+  return dec(h).replace(/\u0001(\d+)\u0001/g, (m, i) => pre[i]).trim();
+}
+async function tgViaWeb(l) { // public channels/groups only: reads the same preview page Telegram shows on the web. No bot needed.
+  if (l[1]) throw 'private chat';
+  const r = await fetch('https://t.me/' + l[2] + '/' + l[3] + '?embed=1&mode=tme', { headers: { 'User-Agent': 'Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36', 'Accept-Language': 'en' }, signal: AbortSignal.timeout(15000) });
+  const html = await r.text(), files = [], urls = new Set(), add = (u, kind, type, name) => { u = dec(u); let h; try { h = new URL(u); } catch { return; } if (h.protocol !== 'https:' || !TG_HOST.test(h.hostname) || urls.has(u)) return; urls.add(u); files.push({ kind, name, type, size: 0, url: u }); };
+  const tm = /<div class="tgme_widget_message_text[^"]*js-message_text[^"]*"[^>]*>([\s\S]*?)<\/div>/i.exec(html), text = tm ? htmlMark(tm[1]) : '';
+  for (const m of html.matchAll(/tgme_widget_message_photo_wrap[^>]*background-image:\s*url\((?:&quot;|['"])?([^'")&]+(?:&amp;[^'")&]+)*)/gi)) add(m[1], 'photo', 'image/jpeg', 'photo.jpg');
+  for (const m of html.matchAll(/<video[^>]*?\ssrc="([^"]+)"/gi)) add(m[1], 'video', 'video/mp4', 'video.mp4');
+  for (const m of html.matchAll(/<audio[^>]*?\ssrc="([^"]+)"/gi)) add(m[1], 'audio', 'audio/ogg', 'audio.ogg');
+  const doc = /tgme_widget_message_document_wrap/.test(html);
+  if (!text && !files.length && !doc) throw 'not found';
+  return { src: 'web', text, files, warn: doc && !files.length ? 'This post has a document. A public preview cannot give the file itself. Add your bot to that channel to copy documents.' : '' };
+}
+async function tgStore(d, f) { // download one file of a previewed post and keep it in the shop's storage
+  const tk = d.set.tg_token, chat = d.set.tg_chat, id = C.randomBytes(12).toString('hex'), cs = 262144; let buf = null, type = f.type || '', size = f.size || 0, meta;
+  if (f.tg) { // already on Telegram: only keep its file_id (same as uploads do)
+    let g; try { g = await tgCall(tk, 'getFile', { file_id: f.tg }); } catch (e) { throw 'This file is over 20 MB or cannot be read, so a Telegram bot cannot copy it'; }
+    size = g.file_size || size; if (!(size > 0) || size > TG_MAX) throw 'This file is over 20 MB, so a Telegram bot cannot download it';
+    meta = { type: safeType(type, size), size, cs, tg: f.tg };
+  } else {
+    const r = await fetch(f.url, { signal: AbortSignal.timeout(40000) }); if (!r.ok) throw 'Could not download the media from Telegram';
+    if ((+r.headers.get('content-length') || 0) > TG_MAX) throw 'This file is over 20 MB'; buf = Buffer.from(await r.arrayBuffer());
+    if (!buf.length || buf.length > TG_MAX) throw 'This file is empty or over 20 MB'; size = buf.length; type = String(r.headers.get('content-type') || type).split(';')[0].trim().toLowerCase(); meta = { type: safeType(type, size), size, cs };
+    if (tk && chat) { const fd = new FormData(); fd.append('chat_id', chat); fd.append('disable_content_type_detection', 'true'); fd.append('document', new Blob([buf]), f.name);
+      const j = await (await fetch('https://api.telegram.org/bot' + tk + '/sendDocument', { method: 'POST', body: fd, signal: AbortSignal.timeout(40000) })).json(); if (!j.ok) throw 'Telegram: ' + j.description;
+      const x = j.result.document || j.result.animation || j.result.video || j.result.audio; meta.tg = x.file_id;
+    } else for (let n = 0; n * cs < size; n++) if (await kv('SET', 'media:' + id + ':' + n, buf.subarray(n * cs, (n + 1) * cs).toString('base64')) !== 'OK') throw 'Upload failed: storage is full or unavailable';
+  }
+  await kv('SET', 'media:' + id, JSON.stringify(meta)); return { url: '/api?m=' + id, name: f.name, type: meta.type, size };
+}
 module.exports = async (req, res) => {
   const out = (c, o) => res.status(c).json(o);
   const mid = req.query && req.query.m;
@@ -272,26 +328,27 @@ module.exports = async (req, res) => {
       else if (b.op === 'fadd') { const name = String(b.name || '').trim().slice(0, 60); if (!name) throw 'Enter a folder name'; d.folders.push({ id: nid(d), k: C.randomBytes(12).toString('hex'), name, ch: [] }); }
       else if (b.op === 'fset') { const f = d.folders.find(x => x.id === +b.id); if (f) f.ch = (b.ch || []).map(Number).filter(i => d.chans.some(x => x.id === i)); }
       else if (b.op === 'fdel') d.folders = d.folders.filter(x => x.id !== +b.id);
-      else if (b.op === 'tg' && c) {
-        const tk = d.set.tg_token, chat = d.set.tg_chat; if (!tk || !chat) throw 'Set the bot token and your chat ID in Admin > Telegram Import';
-        const l = /^(?:https?:\/\/)?t\.me\/(c\/)?([A-Za-z0-9_]+)(?:\/\d+)?\/(\d+)\/?(?:\?.*)?$/.exec(String(b.link || '').trim()); if (!l) throw 'Paste a Telegram post link, like https://t.me/channel/123';
-        const tg = async (m, body) => { const j = await (await fetch('https://api.telegram.org/bot' + tk + '/' + m, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(20000) })).json(); if (!j.ok) throw 'Telegram: ' + j.description; return j.result; };
-        const msg = await tg('forwardMessage', { chat_id: chat, from_chat_id: (l[1] ? '-100' : '@') + l[2], message_id: +l[3], disable_notification: true });
-        let text = msg.text || msg.caption || '';
-        const W = { bold: ['**', '**'], italic: ['__', '__'], underline: ['++', '++'], strikethrough: ['~~', '~~'], code: ['`', '`'], pre: ['```\n', '\n```'], blockquote: ['[quote]', '[/quote]'], expandable_blockquote: ['[menu=Read more]', '[/menu]'], spoiler: ['||', '||'] }, ins = [];
-        for (const e of msg.entities || msg.caption_entities || []) { const w = e.type === 'text_link' ? ['[', '](' + e.url + ')'] : W[e.type]; if (w) ins.push([e.offset, 1, w[0], e.length], [e.offset + e.length, 0, w[1], -e.length]); }
-        ins.sort((x, y) => y[0] - x[0] || y[1] - x[1] || x[3] - y[3]); for (const [at, , s] of ins) text = text.slice(0, at) + s + text.slice(at);
-        const files = [], f = msg.document || msg.video || msg.audio || msg.voice || msg.animation || (msg.photo && msg.photo[msg.photo.length - 1]);
-        if (f) {
-          if (f.file_size > 20 * 1048576) throw 'This file is over 20 MB, so a Telegram bot cannot download it';
-          const id = C.randomBytes(12).toString('hex');
-          let type = msg.photo ? 'image/jpeg' : f.mime_type || '';
-          if (!/^(video\/(mp4|webm)|audio\/(mpeg|mp4|aac|ogg|wav)|image\/(png|jpeg|gif|webp))$/.test(type) || (/^image/.test(type) && f.file_size > 4e6)) type = 'application/octet-stream';
-          await kv('SET', 'media:' + id, JSON.stringify({ type, size: f.file_size, cs: 262144, tg: f.file_id }));
-          files.push({ url: '/api?m=' + id, name: f.file_name || (msg.photo ? 'photo.jpg' : 'file'), type, size: f.file_size });
-        }
-        if (!text && !files.length) throw 'Nothing to copy in that post';
-        c.posts.push({ id: nid(d), text: text.slice(0, 4096), files, ts: Date.now() });
+      else if (b.op === 'tgpeek') { // step 1: find the post, show what it holds. Nothing is copied yet.
+        const l = TGL.exec(String(b.link || '').trim()); if (!l) throw 'Paste a Telegram post link, like https://t.me/channel/123';
+        let r = null, why = '';
+        if (d.set.tg_token && d.set.tg_chat) { try { r = await tgViaBot(d, l); } catch (e) { why = String(e && e.message || e); } }
+        if (!r) { try { r = await tgViaWeb(l); } catch (e) { r = null; } }
+        if (!r) throw (l[1] ? 'This is a private chat link. Add your bot to that channel/group (as admin for a channel), set its token and your chat ID in Admin > Telegram Import, then try again.' : 'Could not read that post. ' + (why ? '(' + why + ') ' : '') + 'If it is a private or protected channel, add your bot there as admin and set the bot token and chat ID in Admin > Telegram Import.');
+        if (!r.text && !r.files.length) throw 'Nothing to copy in that post';
+        const tok = C.randomBytes(8).toString('hex'); await kv('SET', 'tgp:' + tok, JSON.stringify(r), 'EX', 900);
+        return out(200, { tok, src: r.src, text: r.text.slice(0, 4096), files: r.files.map(f => ({ kind: f.kind, name: f.name, type: f.type, size: f.size })), warn: r.warn || '' });
+      }
+      else if (b.op === 'tg' && c) { // step 2: copy only what the admin chose (media / caption)
+        const r = JSON.parse(await kv('GET', 'tgp:' + String(b.tok || '').replace(/[^a-f0-9]/g, '')) || 'null'); if (!r) throw 'This preview expired. Paste the link again.';
+        const wantM = b.media === 1 || b.media === true || b.media === '1', wantC = b.cap === 1 || b.cap === true || b.cap === '1';
+        if (!wantM && !wantC) throw 'Choose what to copy: media, caption, or both';
+        if (wantM && !r.files.length && !wantC) throw 'This post has no media';
+        if (wantC && !r.text && !wantM) throw 'This post has no caption or text';
+        const text = wantC ? String(r.text || '').slice(0, 4096) : '', files = [];
+        if (wantM) for (const f of r.files.slice(0, 5)) files.push(await tgStore(d, f));
+        if (!text.trim() && !files.length) throw 'Nothing to copy';
+        c.posts.push({ id: nid(d), text, files, ts: Date.now() }); if (c.posts.length > 200) for (const f of c.posts.shift().files) await drop(f.url);
+        await kv('DEL', 'tgp:' + String(b.tok).replace(/[^a-f0-9]/g, ''));
       }
       else if (b.op === 'edit' && c) {
         const name = String(b.name || '').trim().slice(0, 60), k = String(b.k || '').trim();
