@@ -101,6 +101,9 @@ module.exports = async (req, res) => {
   try {
     if (!U) return out(500, { err: 'Database not connected. Add Upstash Redis (KV) in Vercel > Storage.' });
     const b0 = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : req.body || {}, b = { ...(req.query || {}), ...b0 }, a = String(b.a || b.action || ''), d = await load(); let dirty = false;
+    // rate limit: tries per IP in 10 minutes
+    const LIM = { login: 10, register: 5, payverify: 10 }[a];
+    if (LIM) { const ip = String(req.headers['x-real-ip'] || req.headers['x-forwarded-for'] || '').split(',')[0].trim(), k = 'rl:' + a + ':' + ip; const n = await kv('INCR', k); if (n === 1) await kv('EXPIRE', k, 600); if (n > LIM) return out(200, { err: 'Too many attempts. Try again after 10 minutes.' }); }
     const done = async o => { if (dirty) await save(d); return out(200, o); };
     // ---------- Reseller API (same protocol as the Keys Panel: x-master-key header OR api_key field; actions balance/variants/buy/status/history) ----------
     const xk = String(req.headers['x-master-key'] || req.headers['x-api-key'] || b.api_key || '').trim();
