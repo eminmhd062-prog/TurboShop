@@ -99,7 +99,7 @@ async function tgViaBot(d, l) { // works for any chat the bot can see (channel/g
   const tk = d.set.tg_token, chat = d.set.tg_chat;
   const msg = await tgCall(tk, 'forwardMessage', { chat_id: chat, from_chat_id: (l[1] ? '-100' : '@') + l[2], message_id: +l[3], disable_notification: true });
   const f = msg.document || msg.video || msg.audio || msg.voice || msg.animation || msg.video_note || (msg.photo && msg.photo[msg.photo.length - 1]), files = [];
-  if (f) files.push({ kind: msg.photo ? 'photo' : (msg.video || msg.video_note || msg.animation) ? 'video' : (msg.audio || msg.voice) ? 'audio' : 'file', name: f.file_name || (msg.photo ? 'photo.jpg' : (msg.video || msg.video_note || msg.animation) ? 'video.mp4' : msg.voice ? 'voice.ogg' : 'file'), type: msg.photo ? 'image/jpeg' : f.mime_type || (msg.video_note ? 'video/mp4' : ''), size: f.file_size || 0, tg: f.file_id });
+  if (f) files.push({ kind: msg.photo ? 'photo' : (msg.video || msg.video_note || msg.animation) ? 'video' : (msg.audio || msg.voice) ? 'audio' : 'file', name: f.file_name || (msg.photo ? 'photo.jpg' : (msg.video || msg.video_note || msg.animation) ? 'video.mp4' : msg.voice ? 'voice.ogg' : 'file'), type: msg.photo ? 'image/jpeg' : f.mime_type || (msg.video_note ? 'video/mp4' : ''), size: f.file_size || 0, tg: f.file_id, link: 'https://t.me/' + (l[1] ? 'c/' : '') + l[2] + '/' + l[3] });
   return { src: 'bot', text: tgMark(msg.text || msg.caption || '', msg.entities || msg.caption_entities), files };
 }
 const dec = s => String(s).replace(/&(#x[0-9a-f]+|#\d+|lt|gt|amp|quot|apos|nbsp);/gi, (m, x) => { x = x.toLowerCase(); if (x[0] === '#') { const n = x[1] === 'x' ? parseInt(x.slice(2), 16) : +x.slice(1); try { return String.fromCodePoint(n); } catch { return ''; } } return { lt: '<', gt: '>', amp: '&', quot: '"', apos: "'", nbsp: ' ' }[x]; });
@@ -127,9 +127,9 @@ async function tgViaWeb(l) { // public channels/groups only: reads the same prev
 async function tgStore(d, f) { // download one file of a previewed post and keep it in the shop's storage
   const tk = d.set.tg_token, chat = d.set.tg_chat, id = C.randomBytes(12).toString('hex'), cs = 262144; let buf = null, type = f.type || '', size = f.size || 0, meta;
   if (f.tg) { // already on Telegram: only keep its file_id (same as uploads do)
-    let g; try { g = await tgCall(tk, 'getFile', { file_id: f.tg }); } catch (e) { throw 'This file is over 20 MB or cannot be read, so a Telegram bot cannot copy it'; }
-    size = g.file_size || size; if (!(size > 0) || size > TG_MAX) throw 'This file is over 20 MB, so a Telegram bot cannot download it';
-    meta = { type: safeType(type, size), size, cs, tg: f.tg };
+    let g = null; try { g = await tgCall(tk, 'getFile', { file_id: f.tg }); } catch (e) { }
+    size = (g && g.file_size) || size;
+    meta = !g || size > TG_MAX ? { type: 'application/octet-stream', size: size || 1, cs, tg: f.tg, big: 1, link: f.link } : { type: safeType(type, size), size, cs, tg: f.tg }; // over 20 MB: nothing is downloaded or stored, the button opens the original Telegram post
   } else {
     const r = await fetch(f.url, { signal: AbortSignal.timeout(40000) }); if (!r.ok) throw 'Could not download the media from Telegram';
     if ((+r.headers.get('content-length') || 0) > TG_MAX) throw 'This file is over 20 MB'; buf = Buffer.from(await r.arrayBuffer());
@@ -147,6 +147,7 @@ module.exports = async (req, res) => {
   if (req.method === 'GET' && mid) { // uploaded video / song, served in pieces
     if (!/^[a-f0-9]{24}$/.test(mid)) return out(404, {});
     const meta = JSON.parse(await kv('GET', 'media:' + mid) || 'null'); if (!meta) return out(404, {});
+    if (meta.big && /^https:\/\/t\.me\//.test(meta.link || '')) { res.setHeader('Location', meta.link); return res.status(302).end(); }
     if (meta.tg) {
       try {
         const tk = (await load()).set.tg_token, g = await (await fetch('https://api.telegram.org/bot' + tk + '/getFile?file_id=' + encodeURIComponent(meta.tg))).json(); if (!g.ok) return out(404, {});
@@ -317,7 +318,7 @@ module.exports = async (req, res) => {
     if (a === 'adm.ch') {
       d.chans = d.chans || []; d.emo = d.emo || []; d.folders = d.folders || [];
       const M = /^\/api\?m=[a-f0-9]{24}$/, c = d.chans.find(x => x.id === +b.id);
-      const drop = async url => { if (!M.test(url)) return; const id = url.slice(-24), m = JSON.parse(await kv('GET', 'media:' + id) || 'null'); if (m) for (let i = 0; i < Math.ceil(m.size / m.cs); i++) await kv('DEL', 'media:' + id + ':' + i); await kv('DEL', 'media:' + id); };
+      const drop = async url => { if (!M.test(url)) return; const id = url.slice(-24), m = JSON.parse(await kv('GET', 'media:' + id) || 'null'); if (m && !m.tg) for (let i = 0; i < Math.ceil(m.size / m.cs); i++) await kv('DEL', 'media:' + id + ':' + i); await kv('DEL', 'media:' + id); };
       if (b.op === 'add') { const name = String(b.name || '').trim().slice(0, 60); if (!name) throw 'Enter a channel name'; const id = nid(d); d.chans.push({ id, k: C.randomBytes(12).toString('hex'), name, desc: String(b.desc || '').slice(0, 200), posts: [] }); const f = d.folders.find(x => x.id === +b.folder); if (f) f.ch.push(id); }
       else if (b.op === 'del' && c) { for (const p of c.posts) for (const f of p.files) await drop(f.url); d.chans = d.chans.filter(x => x !== c); }
       else if (b.op === 'post' && c) {
