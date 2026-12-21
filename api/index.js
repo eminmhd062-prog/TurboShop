@@ -147,7 +147,28 @@ module.exports = async (req, res) => {
       if (a && a !== 'balance') return fail(400, 'unknown action');
       return out(200, { ok: true, username: u.name, is_reseller: true, wallet_balance: u.balance });
     }
-    if (a === 'cfg') { const s = d.set; return out(200, { shop: s.shop_name, tagline: s.tagline, google: s.google_client_id, maint: s.maintenance, maint_msg: s.maint_msg, welcome: s.welcome_text, howto: s.howto_text, drops: s.link_drops, drops_label: s.drops_label, logo: s.logo, qrs: s.qr_style, qre: s.qr_eye, qrc: s.qr_color, qrg: s.qr_grad, qrc2: s.qr_color2, qrec: s.qr_eyecol, qrecc: s.qr_eyec, qrbg: s.qr_bg, qrl: s.qr_logo, qrls: s.qr_lsize, support: s.support_link, upi: s.upi_id, upi_name: s.upi_name, min: s.topup_min, max: s.topup_max, ref_pay: s.ref_pay, rs: s.reseller_on, disc: s.reseller_discount, rs_fee: s.reseller_fee, gw: gw(d) }); }
+    if (a === 'cfg') { const s = d.set; return out(200, { mail: !!(s.gmail && s.app_pw), shop: s.shop_name, tagline: s.tagline, google: s.google_client_id, maint: s.maintenance, maint_msg: s.maint_msg, welcome: s.welcome_text, howto: s.howto_text, drops: s.link_drops, drops_label: s.drops_label, logo: s.logo, qrs: s.qr_style, qre: s.qr_eye, qrc: s.qr_color, qrg: s.qr_grad, qrc2: s.qr_color2, qrec: s.qr_eyecol, qrecc: s.qr_eyec, qrbg: s.qr_bg, qrl: s.qr_logo, qrls: s.qr_lsize, support: s.support_link, upi: s.upi_id, upi_name: s.upi_name, min: s.topup_min, max: s.topup_max, ref_pay: s.ref_pay, rs: s.reseller_on, disc: s.reseller_discount, rs_fee: s.reseller_fee, gw: gw(d) }); }
+    if (a === 'magic') {
+      const em = String(b.email || '').trim().toLowerCase(), now = Date.now(), base = process.env.SITE_URL || (process.env.VERCEL_PROJECT_PRODUCTION_URL && 'https://' + process.env.VERCEL_PROJECT_PRODUCTION_URL);
+      if (!/^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/.test(em)) throw 'Enter a valid email';
+      if (!base || !d.set.gmail || !d.set.app_pw) throw 'Email sign-in is not set up';
+      if (em === admEmail(d) && d.set.google_client_id) throw 'Admin must sign in with Google';
+      d.ml = (d.ml || []).filter(x => x.exp > now);
+      if (d.ml.length >= 30 || d.ml.some(x => x.em === em && x.exp - now > 840000)) throw 'Please wait a minute and try again';
+      const k = C.randomBytes(24).toString('hex');
+      d.ml.push({ h: C.createHash('sha256').update(k).digest('hex'), em, ref: String(b.ref || ''), exp: now + 900000 }); await save(d);
+      const name = d.set.shop_name, link = base.replace(/\/$/, '') + '/?login=' + k;
+      await require('nodemailer').createTransport({ service: 'gmail', auth: { user: d.set.gmail.trim(), pass: d.set.app_pw.replace(/\s/g, '') } })
+        .sendMail({ from: { name, address: d.set.gmail.trim() }, to: em, subject: 'Sign in to ' + name, text: 'Open this link to sign in (valid 15 minutes, one time):\n' + link });
+      return out(200, { ok: 1 });
+    }
+    if (a === 'magicin') {
+      const hh = C.createHash('sha256').update(String(b.k || '')).digest('hex'), m = (d.ml || []).find(x => x.h === hh && x.exp > Date.now());
+      if (!m) throw 'This sign-in link has expired or was already used';
+      d.ml = d.ml.filter(x => x !== m);
+      let u = d.users.find(x => x.email === m.em); if (u && u.ban) throw 'Account blocked'; if (!u) u = addUser(d, m.em, '', null, m.ref);
+      await save(d); return out(200, { t: mk(u.id) });
+    }
     if (a === 'login') { const u = d.users.find(x => x.email === String(b.email).trim().toLowerCase()); if (!u || u.ban || !u.pw || !cp(b.pw, u.pw)) throw 'Wrong email or password'; return out(200, { t: mk(u.id) }); }
     if (a === 'register') {
       const em = String(b.email || '').trim().toLowerCase(); if (!/^\S+@\S+\.\S+$/.test(em) || String(b.pw || '').length < 6) throw 'Valid email and 6+ char password required';
