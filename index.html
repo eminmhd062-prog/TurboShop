@@ -512,7 +512,7 @@ async function put(f){let blob=f,type=f.type;
  else if(!/^(video\/(mp4|webm)|audio\/(mpeg|mp4|aac|ogg|wav|x-m4a))$/.test(type)&&!(type=='image/gif'&&f.size<4e6))type='application/octet-stream';
  if(!blob.size||blob.size>20*1048576)throw f.name+': must be under 20 MB';
  const id=[...crypto.getRandomValues(new Uint8Array(12))].map(x=>x.toString(16).padStart(2,'0')).join(''),cs=262144;
- for(let i=0;i*cs<blob.size;i++){const data=await new Promise(r=>{const R=new FileReader();R.onload=()=>r(R.result.split(',')[1]);R.readAsDataURL(blob.slice(i*cs,(i+1)*cs))});const j=await api('adm.media',{id,i,size:blob.size,type,data});if(j.err)throw j.err}
+ for(let i=0;i*cs<blob.size;i++){const data=await new Promise(r=>{const R=new FileReader();R.onload=()=>r(R.result.split(',')[1]);R.readAsDataURL(blob.slice(i*cs,(i+1)*cs))});const j=await api('adm.media',{id,i,size:blob.size,type,data,name:f.name});if(j.err)throw j.err}
  return{url:'/api?m='+id,name:f.name,type,size:blob.size}}
 async function chOp(o){const j=await api('adm.ch',o);say(j.err||'Saved',!j.err);AD=null;go('adm');return j}
 async function tgImport(btn){btn.disabled=true;const j=await api('adm.ch',{op:'tg',id:CH,link:$('#tl').value});if(j.err){alert(j.err);btn.disabled=false;return}say('Copied from Telegram',1);AD=null;go('adm')}
