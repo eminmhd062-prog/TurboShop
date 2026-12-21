@@ -297,10 +297,14 @@ module.exports = async (req, res) => {
     if (a === 'ch') {
       const C1 = d.chans || [], F = d.folders || [], emo = d.emo || [], k = String(b.k || '');
       if (k) {
-        const f = F.find(x => x.k === k); if (f) return out(200, { folder: { name: f.name, ch: f.ch.map(i => C1.find(x => x.id === i)).filter(Boolean).map(x => ({ name: x.name, desc: x.desc, k: x.k })) } });
-        const c = C1.find(x => x.k === k); if (c) return out(200, { c, emo }); throw 'This link is not valid';
+        const join = async (key, id) => { u[key] = u[key] || []; if (!u[key].includes(id)) { u[key].push(id); await save(d); } };
+        const f = F.find(x => x.k === k); if (f) await join('jf', f.id); if (f) return out(200, { folder: { name: f.name, ch: f.ch.map(i => C1.find(x => x.id === i)).filter(Boolean).map(x => ({ name: x.name, desc: x.desc, k: x.k })) } });
+        const c = C1.find(x => x.k === k); if (c) await join('jc', c.id); if (c) return out(200, { c, emo }); throw 'This link is not valid';
       }
-      if (!adm) throw 'Open a channel using its link';
+      if (!adm) { // the user's joined channels; a joined folder brings in all its channels, new ones too
+        const ids = new Set([...(u.jc || []), ...F.filter(f => (u.jf || []).includes(f.id)).flatMap(f => f.ch)]);
+        return out(200, { mine: C1.filter(x => ids.has(x.id) && x.k).map(x => ({ name: x.name, desc: x.desc, k: x.k })) });
+      }
       const miss = C1.filter(x => !x.k); if (miss.length) { miss.forEach(x => x.k = C.randomBytes(12).toString('hex')); await save(d); }
       return out(200, { ch: C1, folders: F, emo });
     }
