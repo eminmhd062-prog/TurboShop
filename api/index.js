@@ -91,6 +91,20 @@ module.exports = async (req, res) => {
   if (req.method === 'GET' && mid) { // uploaded video / song, served in pieces
     if (!/^[a-f0-9]{24}$/.test(mid)) return out(404, {});
     const meta = JSON.parse(await kv('GET', 'media:' + mid) || 'null'); if (!meta) return out(404, {});
+    if (meta.tg) {
+      try {
+        const tk = (await load()).set.tg_token, g = await (await fetch('https://api.telegram.org/bot' + tk + '/getFile?file_id=' + encodeURIComponent(meta.tg))).json(); if (!g.ok) return out(404, {});
+        const m = !req.query.dl && /bytes=(\d*)-(\d*)/.exec(req.headers.range || '');
+        const s = !m ? 0 : m[1] ? +m[1] : Math.max(0, meta.size - +m[2]); if (s >= meta.size) return res.status(416).end();
+        const e = !m ? meta.size - 1 : Math.min(m[1] && m[2] ? +m[2] : meta.size - 1, s + 1048575);
+        const r = await fetch('https://api.telegram.org/file/bot' + tk + '/' + g.result.file_path, m ? { headers: { Range: `bytes=${s}-${e}` } } : {}); if (!r.ok) return out(502, {});
+        let buf = Buffer.from(await r.arrayBuffer()); if (m && r.status === 200) buf = buf.subarray(s, e + 1);
+        res.setHeader('Content-Type', meta.type); res.setHeader('X-Content-Type-Options', 'nosniff'); res.setHeader('Accept-Ranges', 'bytes');
+        if (req.query.dl || meta.type === 'application/octet-stream') res.setHeader('Content-Disposition', "attachment; filename*=UTF-8''" + encodeURIComponent(String(req.query.n || 'file').slice(0, 100).toWellFormed()).replace(/['()*]/g, x => '%' + x.charCodeAt(0).toString(16)));
+        if (m) { res.setHeader('Content-Range', `bytes ${s}-${s + buf.length - 1}/${meta.size}`); return res.status(206).send(buf); }
+        res.setHeader('Content-Length', buf.length); res.write(buf); return res.end();
+      } catch (e) { return out(502, {}); }
+    }
     if (req.query.dl) { // whole file, streamed, so the phone's own downloader can save it
       const name = String(req.query.n || 'file').slice(0, 100).toWellFormed();
       res.setHeader('Content-Type', meta.type); res.setHeader('Content-Length', meta.size); res.setHeader('X-Content-Type-Options', 'nosniff'); res.setHeader('Content-Disposition', "attachment; filename*=UTF-8''" + encodeURIComponent(name).replace(/['()*]/g, x => '%' + x.charCodeAt(0).toString(16)));
@@ -263,7 +277,6 @@ module.exports = async (req, res) => {
         const l = /^(?:https?:\/\/)?t\.me\/(c\/)?([A-Za-z0-9_]+)(?:\/\d+)?\/(\d+)\/?(?:\?.*)?$/.exec(String(b.link || '').trim()); if (!l) throw 'Paste a Telegram post link, like https://t.me/channel/123';
         const tg = async (m, body) => { const j = await (await fetch('https://api.telegram.org/bot' + tk + '/' + m, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(20000) })).json(); if (!j.ok) throw 'Telegram: ' + j.description; return j.result; };
         const msg = await tg('forwardMessage', { chat_id: chat, from_chat_id: (l[1] ? '-100' : '@') + l[2], message_id: +l[3], disable_notification: true });
-        await tg('deleteMessage', { chat_id: chat, message_id: msg.message_id }).catch(() => { });
         let text = msg.text || msg.caption || '';
         const W = { bold: ['**', '**'], italic: ['__', '__'], underline: ['++', '++'], strikethrough: ['~~', '~~'], code: ['`', '`'], pre: ['```\n', '\n```'], blockquote: ['[quote]', '[/quote]'], expandable_blockquote: ['[menu=Read more]', '[/menu]'], spoiler: ['||', '||'] }, ins = [];
         for (const e of msg.entities || msg.caption_entities || []) { const w = e.type === 'text_link' ? ['[', '](' + e.url + ')'] : W[e.type]; if (w) ins.push([e.offset, 1, w[0], e.length], [e.offset + e.length, 0, w[1], -e.length]); }
@@ -271,13 +284,11 @@ module.exports = async (req, res) => {
         const files = [], f = msg.document || msg.video || msg.audio || msg.voice || msg.animation || (msg.photo && msg.photo[msg.photo.length - 1]);
         if (f) {
           if (f.file_size > 20 * 1048576) throw 'This file is over 20 MB, so a Telegram bot cannot download it';
-          const info = await tg('getFile', { file_id: f.file_id }), r = await fetch('https://api.telegram.org/file/bot' + tk + '/' + info.file_path, { signal: AbortSignal.timeout(30000) }); if (!r.ok) throw 'File download failed';
-          const buf = Buffer.from(await r.arrayBuffer()), cs = 262144, id = C.randomBytes(12).toString('hex');
+          const id = C.randomBytes(12).toString('hex');
           let type = msg.photo ? 'image/jpeg' : f.mime_type || '';
-          if (!/^(video\/(mp4|webm)|audio\/(mpeg|mp4|aac|ogg|wav)|image\/(png|jpeg|gif|webp))$/.test(type) || (/^image/.test(type) && buf.length > 4e6)) type = 'application/octet-stream';
-          for (let i = 0; i * cs < buf.length; i++) if (await kv('SET', 'media:' + id + ':' + i, buf.subarray(i * cs, (i + 1) * cs).toString('base64')) !== 'OK') throw 'Storage is full or unavailable';
-          await kv('SET', 'media:' + id, JSON.stringify({ type, size: buf.length, cs }));
-          files.push({ url: '/api?m=' + id, name: f.file_name || info.file_path.split('/').pop(), type, size: buf.length });
+          if (!/^(video\/(mp4|webm)|audio\/(mpeg|mp4|aac|ogg|wav)|image\/(png|jpeg|gif|webp))$/.test(type) || (/^image/.test(type) && f.file_size > 4e6)) type = 'application/octet-stream';
+          await kv('SET', 'media:' + id, JSON.stringify({ type, size: f.file_size, cs: 262144, tg: f.file_id }));
+          files.push({ url: '/api?m=' + id, name: f.file_name || (msg.photo ? 'photo.jpg' : 'file'), type, size: f.file_size });
         }
         if (!text && !files.length) throw 'Nothing to copy in that post';
         c.posts.push({ id: nid(d), text: text.slice(0, 4096), files, ts: Date.now() });
@@ -299,7 +310,17 @@ module.exports = async (req, res) => {
       if (!/^[a-f0-9]{24}$/.test(id) || !/^(video\/(mp4|webm)|audio\/(mpeg|mp3|mp4|aac|ogg|wav|x-wav|x-m4a)|image\/(png|jpeg|gif|webp)|application\/octet-stream)$/.test(b.type)) throw 'This file type is not supported';
       if (!(size > 0 && size <= 20 * 1048576) || !Number.isInteger(i) || i < 0 || i >= total || String(b.data).length > 700000) throw 'File must be under 20 MB';
       if (await kv('SET', 'media:' + id + ':' + i, b.data) !== 'OK') throw 'Upload failed: storage is full or unavailable';
-      if (i === total - 1) await kv('SET', 'media:' + id, JSON.stringify({ type: b.type, size, cs }));
+      if (i === total - 1) {
+        const meta = { type: b.type, size, cs };
+        if (d.set.tg_token && d.set.tg_chat) {
+          const parts = []; for (let n = 0; n < total; n++) parts.push(Buffer.from(await kv('GET', 'media:' + id + ':' + n) || '', 'base64'));
+          const fd = new FormData(); fd.append('chat_id', d.set.tg_chat); fd.append('disable_content_type_detection', 'true'); fd.append('document', new Blob(parts), String(b.name || 'file').slice(0, 100));
+          const j = await (await fetch('https://api.telegram.org/bot' + d.set.tg_token + '/sendDocument', { method: 'POST', body: fd, signal: AbortSignal.timeout(40000) })).json(); if (!j.ok) throw 'Telegram: ' + j.description;
+          const x = j.result.document || j.result.animation || j.result.video || j.result.audio || j.result.sticker; meta.tg = x.file_id;
+          for (let n = 0; n < total; n++) await kv('DEL', 'media:' + id + ':' + n);
+        }
+        await kv('SET', 'media:' + id, JSON.stringify(meta));
+      }
       return out(200, { url: '/api?m=' + id });
     }
     if (a === 'adm.bulk') {
