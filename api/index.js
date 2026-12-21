@@ -85,31 +85,6 @@ async function claim(d, ref, p) {
     return result;
   } finally { lock.release(); await c.logout().catch(() => { }); }
 }
-// Auto-detect: after the user pays through their UPI app, find the matching bank credit mail without asking for the UTR.
-// Match = amount equal + mail newer than the QR + (order id appears in the mail OR this is the only pending order with that amount).
-async function autoClaim(d, p) {
-  const { ImapFlow } = require('imapflow'), { simpleParser } = require('mailparser');
-  const c = new ImapFlow({ host: 'imap.gmail.com', port: 993, secure: true, auth: { user: d.set.gmail.trim(), pass: d.set.app_pw.replace(/\s/g, '') }, logger: false });
-  await c.connect(); const lock = await c.getMailboxLock('INBOX');
-  try {
-    const ids = (await c.search({ gmailraw: `from:${d.set.mail_sender.trim()} newer_than:2d` }, { uid: true })) || [];
-    const exact = new RegExp('(?<![A-Za-z0-9])' + p.id + '(?![A-Za-z0-9])', 'i');
-    const same = d.pays.filter(x => x.st === 'pending' && x.amt === p.amt && Date.now() <= x.exp + 600000).length;
-    for (const uid of ids.slice(-15).reverse()) {
-      const m = await c.fetchOne(uid, { source: true, labels: true }, { uid: true }), msg = await simpleParser(m.source);
-      const text = (msg.subject || '') + '\n' + (msg.text || String(msg.html || '').replace(/<[^>]+>/g, ' '));
-      if (!genuine(msg, d.set.mail_sender) || !/received|credited/i.test(text)) continue;
-      const ts = msg.date ? +msg.date : 0; if (!ts || ts < p.created - 120000) continue;
-      const mid = msg.messageId || 'uid-' + uid; if ((m.labels && m.labels.has('BotUsed')) || d.used.includes(mid)) continue;
-      if (Math.round(p.amt * 100) !== recvAmt(text)) continue;
-      if (!exact.test(text) && same !== 1) continue; // two people paying the same amount: ask for the UTR instead of guessing
-      const um = text.match(/(?<![0-9])([0-9]{12})(?![0-9])/), utr = um ? um[1] : '';
-      if (utr && d.pays.some(x => x.st === 'paid' && x.utr === utr)) continue;
-      await c.messageFlagsAdd({ uid }, ['BotUsed'], { uid: true, useLabels: true }); d.used.push(mid); p.utr = utr || 'auto-' + p.id; return 'ok';
-    }
-    return 'none';
-  } finally { lock.release(); await c.logout().catch(() => { }); }
-}
 module.exports = async (req, res) => {
   const out = (c, o) => res.status(c).json(o);
   const mid = req.query && req.query.m;
@@ -220,17 +195,14 @@ module.exports = async (req, res) => {
       if (p.st === 'paid') return out(200, { st: 'paid', amt: p.amt, balance: u.balance });
       if (p.st !== 'pending') return out(200, { st: p.st });
       if (Date.now() > p.exp + 10 * 60000) { p.st = 'expired'; await save(d); return out(200, { st: 'expired' }); }
-      let r = 'none'; try { r = await autoClaim(d, p); } catch (e) { return out(200, { st: 'pending' }); }
-      if (r !== 'ok') return out(200, { st: 'pending' });
-      p.st = 'paid'; u.balance += p.amt; const rf = d.users.find(y => y.id === u.by); if (rf) rf.balance += Math.floor(p.amt * (+d.set.ref_pay || 0) / 100); await save(d);
-      return out(200, { st: 'paid', amt: p.amt, balance: u.balance });
+      return out(200, { st: 'pending' });
     }
     if (a === 'payverify') {
       const p = d.pays.find(x => x.uid === u.id && x.id === b.id && x.st === 'pending'), ref = String(b.utr || '').trim(); if (!p) throw 'This payment is no longer active. Create a new QR.';
-      if (!/^[A-Za-z0-9]{6,30}$/.test(ref)) throw 'Enter a valid UTR / Transaction ID (letters and numbers only).';
+      if (!/^[A-Za-z0-9_-]{10,40}$/.test(ref)) throw 'Enter a valid UTR / Transaction ID (letters and numbers only).';
       if (Date.now() > p.exp + 10 * 60000) { p.st = 'expired'; await save(d); throw 'QR expired. Create a new one.'; }
       if (d.pays.some(x => x.st === 'paid' && x.utr && x.utr.toLowerCase() === ref.toLowerCase())) throw 'This UTR was already used.';
-      let r; try { r = await claim(d, ref, p); } catch (e) { throw 'Could not check payments right now. Try again in a minute.'; }
+      let r; try { r = await claim(d, ref, p); } catch (e) { console.error('gmail check', e.message); throw e.authenticationFailed ? 'Gmail login failed. Please contact support.' : 'Could not check payments right now. Try again in a minute.'; }
       if (r === 'ok') { p.st = 'paid'; p.utr = ref; u.balance += p.amt; const rf = d.users.find(y => y.id === u.by); if (rf) rf.balance += Math.floor(p.amt * (+d.set.ref_pay || 0) / 100); await save(d); return out(200, { ok: 1, amt: p.amt, balance: u.balance }); }
       await save(d); throw r === 'used' ? 'This payment was already used.' : r === 'amount' ? 'Amount in the payment does not match the QR amount.' : 'Payment not received yet. Try again in a minute.';
     }
@@ -251,7 +223,7 @@ module.exports = async (req, res) => {
     if ((a === 'adm.add' || a === 'adm.upd') && b.t === 'plans' && b.o && 'variant' in b.o) { b.o.variant = Math.max(0, Math.floor(+b.o.variant) || 0); if (b.o.variant && ready(d)) { VC.t = 0; const V = await variants(d); if (!V[b.o.variant]) throw 'Variant ID ' + b.o.variant + ' not found in Keys Panel'; } }
     if ((a === 'adm.add' || a === 'adm.upd') && b.t === 'prods' && b.o && 'video' in b.o) { b.o.video = String(b.o.video || '').trim(); if (b.o.video && !/^(https:\/\/|\/api\?m=[a-f0-9]{24}$)/i.test(b.o.video)) throw 'Video link must start with https://'; }
     if (a === 'adm.media') {
-      const id = String(b.id), i = +b.i, size = +b.size, cs = 524288, total = Math.ceil(size / cs);
+      const id = String(b.id), i = +b.i, size = +b.size, cs = 262144, total = Math.ceil(size / cs);
       if (!/^[a-f0-9]{24}$/.test(id) || !/^(video\/(mp4|webm)|audio\/(mpeg|mp3|mp4|aac|ogg|wav|x-wav|x-m4a))$/.test(b.type)) throw 'Only MP4 / WEBM video or MP3 / M4A / OGG song';
       if (!(size > 0 && size <= 20 * 1048576) || !Number.isInteger(i) || i < 0 || i >= total || String(b.data).length > 700000) throw 'File must be under 20 MB';
       if (await kv('SET', 'media:' + id + ':' + i, b.data) !== 'OK') throw 'Upload failed: storage is full or unavailable';
