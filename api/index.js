@@ -5,7 +5,7 @@ const SECRET = process.env.SESSION_SECRET || 'change-me';
 const DEF = { shop_name: 'KEY SHOP', tagline: 'Instant keys · Secure wallet · 24/7', maintenance: '0', maint_msg: 'We are under maintenance. Please come back soon.', welcome_text: 'Welcome to {shop}, {name}!', howto_text: '1. Deposit balance. 2. Buy Keys. 3. Your key arrives instantly.',
   link_drops: '', drops_label: 'Update File', logo: '', song: '', terms_link: '', support_link: '', admin_email: '', google_client_id: process.env.GOOGLE_CLIENT_ID || '', google_client_secret: '', upi_id: '', upi_name: '', gmail: '', app_pw: '', mail_sender: '',
   qr_expiry: '10', qr_style: 'rounded', qr_eye: 'rounded', qr_color: '#d6001c', qr_grad: 'none', qr_color2: '#7c3aed', qr_eyecol: 'same', qr_eyec: '#d6001c', qr_bg: '#ffffff', qr_logo: '1', qr_lsize: '20', topup_min: '10', topup_max: '5000', api_url: '', api_key: '', api_on: '1', reseller_on: '1', reseller_discount: '50', reseller_fee: '0', ref_join: '10', ref_pay: '5', extra_keys: '' };
-const kv = async (...c) => (await (await fetch(U, { method: 'POST', headers: { Authorization: 'Bearer ' + TK }, body: JSON.stringify(c) })).json()).result;
+const kv = async (...c) => (await (await fetch(U, { method: 'POST', headers: { Authorization: 'Bearer ' + TK }, body: JSON.stringify(c), signal: AbortSignal.timeout(8000) })).json().then(j => { if (j.error) throw new Error(j.error); return j; })).result;
 const load = async () => { const r = await kv('GET', 'shopdb'); const d = r ? JSON.parse(r) : { users: [], cats: [], prods: [], plans: [], keys: [], orders: [], deps: [], tix: [], set: {}, n: 1 }; d.set = { ...DEF, ...d.set }; d.pays = d.pays || []; d.aorders = d.aorders || []; d.used = d.used || []; return d; };
 const save = d => kv('SET', 'shopdb', JSON.stringify(d));
 const hm = s => C.createHmac('sha256', SECRET).update(s).digest('hex');
@@ -26,15 +26,15 @@ function addUser(d, email, name, pw, ref) {
 }
 // ---------- Keys Panel API (same protocol as the bot: x-master-key header, then api_key form field on 401) ----------
 const ready = d => d.set.api_on === '1' && !!d.set.api_url && !!d.set.api_key;
-async function panel(d, action, params = {}) {
+async function panel(d, action, params = {}, ms = 25000) {
   const url = d.set.api_url.trim(), key = d.set.api_key.trim(); if (!url.startsWith('https://')) throw 'Keys Panel Base URL must start with https://';
   const body = { action, ...params }; if (action === 'buy') body.api_version = 'v2';
-  const send = async (data, h) => { const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'User-Agent': 'Mozilla/5.0 ShopBot', ...h }, body: new URLSearchParams(data).toString(), signal: AbortSignal.timeout(25000) }); return [r.status, await r.text()]; };
+  const send = async (data, h) => { const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'User-Agent': 'Mozilla/5.0 ShopBot', ...h }, body: new URLSearchParams(data).toString(), signal: AbortSignal.timeout(ms) }); return [r.status, await r.text()]; };
   let [st, raw] = await send(body, { 'x-master-key': key }); if (st === 401) [st, raw] = await send({ ...body, api_key: key }, {});
   const j = JSON.parse(raw.replace(/^\uFEFF/, '')); if (!j || typeof j !== 'object' || !('ok' in j)) throw 'unexpected API response'; return j;
 }
 const VC = { t: 0, data: {} };
-async function variants(d) { if (Date.now() - VC.t < 60000) return VC.data; const r = await panel(d, 'variants'); if (!r.ok) throw String(r.error || 'API error'); VC.data = {}; (r.variants || []).forEach(v => VC.data[v.variant_id] = v); VC.t = Date.now(); return VC.data; }
+async function variants(d) { if (Date.now() - VC.t < 60000) return VC.data; let r; try { r = await panel(d, 'variants', {}, 5000); } catch (e) { VC.t = Date.now() - 30000; throw e; } if (!r.ok) throw String(r.error || 'API error'); VC.data = {}; (r.variants || []).forEach(v => VC.data[v.variant_id] = v); VC.t = Date.now(); return VC.data; }
 const noStock = v => v && [false, 0, '0', 'false'].includes(v.in_stock);
 const exKey = r => { let k = r.key || (r.keys || [null])[0]; if (k && typeof k === 'object') k = k.key || k.code; return k ? String(k) : null; };
 async function buy(d, u, pid, reseller, save) {
@@ -67,7 +67,7 @@ function genuine(msg, sender) {
 }
 async function claim(d, ref, p) {
   const { ImapFlow } = require('imapflow'), { simpleParser } = require('mailparser');
-  const c = new ImapFlow({ host: 'imap.gmail.com', port: 993, secure: true, auth: { user: d.set.gmail.trim(), pass: d.set.app_pw.replace(/\s/g, '') }, logger: false });
+  const c = new ImapFlow({ host: 'imap.gmail.com', port: 993, secure: true, auth: { user: d.set.gmail.trim(), pass: d.set.app_pw.replace(/\s/g, '') }, logger: false, connectionTimeout: 10000, greetingTimeout: 10000, socketTimeout: 20000 });
   await c.connect(); const lock = await c.getMailboxLock('INBOX');
   try {
     const ids = (await c.search({ gmailraw: `from:${d.set.mail_sender.trim()} ${ref}` }, { uid: true })) || []; let result = 'none';
@@ -147,7 +147,7 @@ module.exports = async (req, res) => {
       const k = C.randomBytes(24).toString('hex');
       d.ml.push({ h: C.createHash('sha256').update(k).digest('hex'), em, ref: String(b.ref || ''), exp: now + 900000 }); await save(d);
       const name = d.set.shop_name, link = base.replace(/\/$/, '') + '/?login=' + k;
-      await require('nodemailer').createTransport({ service: 'gmail', auth: { user: d.set.gmail.trim(), pass: d.set.app_pw.replace(/\s/g, '') } })
+      await require('nodemailer').createTransport({ service: 'gmail', connectionTimeout: 10000, socketTimeout: 20000, auth: { user: d.set.gmail.trim(), pass: d.set.app_pw.replace(/\s/g, '') } })
         .sendMail({ from: { name, address: d.set.gmail.trim() }, to: em, subject: 'Sign in to ' + name, text: 'Open this link to sign in (valid 15 minutes, one time):\n' + link });
       return out(200, { ok: 1 });
     }
@@ -169,7 +169,7 @@ module.exports = async (req, res) => {
       if (em === admEmail(d)) throw 'This email cannot sign up here'; if (d.users.find(x => x.email === em)) throw 'Email already registered'; const u = addUser(d, em, b.name, b.pw, b.ref); dirty = true; await save(d); return out(200, { t: mk(u.id) });
     }
     if (a === 'google') {
-      const cid = d.set.google_client_id; const r = await (await fetch('https://oauth2.googleapis.com/tokeninfo?id_token=' + encodeURIComponent(b.credential || ''))).json();
+      const cid = d.set.google_client_id; const r = await (await fetch('https://oauth2.googleapis.com/tokeninfo?id_token=' + encodeURIComponent(b.credential || ''), { signal: AbortSignal.timeout(10000) })).json();
       if (!cid || r.aud !== cid || String(r.email_verified) !== 'true') throw 'Google login failed';
       let u = d.users.find(x => x.email === r.email.toLowerCase()); if (!u) { u = addUser(d, r.email.toLowerCase(), r.name, null, b.ref); await save(d); } return out(200, { t: mk(u.id) });
     }
