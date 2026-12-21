@@ -2,7 +2,7 @@
 const C = require('crypto');
 const U = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL, TK = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN;
 const SECRET = process.env.SESSION_SECRET || 'change-me';
-const DEF = { shop_name: 'KEY SHOP', tagline: 'Instant keys · Secure wallet · 24/7', maintenance: '0', maint_msg: 'We are under maintenance. Please come back soon.', welcome_text: 'Welcome to {shop}, {name}!', howto_text: '1. Deposit balance. 2. Buy Keys. 3. Your key arrives instantly.',
+const DEF = { shop_name: 'KEY SHOP', tagline: 'Instant keys · Secure wallet · 24/7', maintenance: '0', tg_token: '', tg_chat: '', maint_msg: 'We are under maintenance. Please come back soon.', welcome_text: 'Welcome to {shop}, {name}!', howto_text: '1. Deposit balance. 2. Buy Keys. 3. Your key arrives instantly.',
   link_drops: '', drops_label: 'Update File', logo: '', song: '', terms_link: '', support_link: '', admin_email: '', google_client_id: process.env.GOOGLE_CLIENT_ID || '', google_client_secret: '', upi_id: '', upi_name: '', gmail: '', app_pw: '', mail_sender: '',
   qr_expiry: '10', qr_style: 'rounded', qr_eye: 'rounded', qr_color: '#d6001c', qr_grad: 'none', qr_color2: '#7c3aed', qr_eyecol: 'same', qr_eyec: '#d6001c', qr_bg: '#ffffff', qr_logo: '1', qr_lsize: '20', topup_min: '10', topup_max: '5000', api_url: '', api_key: '', api_on: '1', reseller_on: '1', reseller_discount: '50', reseller_fee: '0', ref_join: '10', ref_pay: '5', extra_keys: '' };
 const kv = async (...c) => (await (await fetch(U, { method: 'POST', headers: { Authorization: 'Bearer ' + TK }, body: JSON.stringify(c), signal: AbortSignal.timeout(8000) })).json().then(j => { if (j.error) throw new Error(j.error); return j; })).result;
@@ -91,6 +91,14 @@ module.exports = async (req, res) => {
   if (req.method === 'GET' && mid) { // uploaded video / song, served in pieces
     if (!/^[a-f0-9]{24}$/.test(mid)) return out(404, {});
     const meta = JSON.parse(await kv('GET', 'media:' + mid) || 'null'); if (!meta) return out(404, {});
+    if (req.query.dl) { // whole file, streamed, so the phone's own downloader can save it
+      const name = String(req.query.n || 'file').slice(0, 100).toWellFormed();
+      res.setHeader('Content-Type', meta.type); res.setHeader('Content-Length', meta.size); res.setHeader('X-Content-Type-Options', 'nosniff'); res.setHeader('Content-Disposition', "attachment; filename*=UTF-8''" + encodeURIComponent(name).replace(/['()*]/g, x => '%' + x.charCodeAt(0).toString(16)));
+      for (let i = 0; i < Math.ceil(meta.size / meta.cs); i++) res.write(Buffer.from(await kv('GET', 'media:' + mid + ':' + i) || '', 'base64'));
+      return res.end();
+    }
+    if (/^image\//.test(meta.type) && !req.headers.range) { const all = []; for (let i = 0; i < Math.ceil(meta.size / meta.cs); i++) all.push(Buffer.from(await kv('GET', 'media:' + mid + ':' + i) || '', 'base64')); res.setHeader('Content-Type', meta.type); res.setHeader('X-Content-Type-Options', 'nosniff'); return res.status(200).send(Buffer.concat(all)); }
+    if (meta.type === 'application/octet-stream') res.setHeader('Content-Disposition', 'attachment');
     const r = /bytes=(\d*)-(\d*)/.exec(req.headers.range || '') || [];
     const start = r[1] ? +r[1] : r[2] ? Math.max(0, meta.size - +r[2]) : 0; if (start >= meta.size) { res.setHeader('Content-Range', 'bytes */' + meta.size); return res.status(416).end(); }
     const n = Math.floor(start / meta.cs), part = Buffer.from(await kv('GET', 'media:' + mid + ':' + n) || '', 'base64');
@@ -215,6 +223,16 @@ module.exports = async (req, res) => {
       const fee = Math.max(0, Math.round(+d.set.reseller_fee || 0)); if (u.balance < fee) throw 'Insufficient balance - deposit \u20b9' + fee + ' first to unlock';
       u.balance -= fee; u.rs = 1; dirty = true; return done({ ok: 1, balance: u.balance });
     }
+    if (a === 'ch') {
+      const C1 = d.chans || [], F = d.folders || [], emo = d.emo || [], k = String(b.k || '');
+      if (k) {
+        const f = F.find(x => x.k === k); if (f) return out(200, { folder: { name: f.name, ch: f.ch.map(i => C1.find(x => x.id === i)).filter(Boolean).map(x => ({ name: x.name, desc: x.desc, k: x.k })) } });
+        const c = C1.find(x => x.k === k); if (c) return out(200, { c, emo }); throw 'This link is not valid';
+      }
+      if (!adm) throw 'Open a channel using its link';
+      const miss = C1.filter(x => !x.k); if (miss.length) { miss.forEach(x => x.k = C.randomBytes(12).toString('hex')); await save(d); }
+      return out(200, { ch: C1, folders: F, emo });
+    }
     if (a === 'tix') return out(200, { t: d.tix.filter(x => x.uid === u.id).reverse() });
     if (a === 'tixnew') { d.tix.push({ id: nid(d), uid: u.id, sub: String(b.sub).slice(0, 100), msg: String(b.msg).slice(0, 1000), reply: '', ts: Date.now() }); dirty = true; return done({ ok: 1 }); }
     if (a === 'pw') { if (String(b.pw).length < 6) throw 'Min 6 characters'; u.pw = hp(b.pw); dirty = true; return done({ ok: 1 }); }
@@ -226,9 +244,59 @@ module.exports = async (req, res) => {
     if (a === 'adm.variants') { if (!ready(d)) throw 'Set Keys Panel API URL + key and turn it ON first'; VC.t = 0; return out(200, { v: Object.values(await variants(d)) }); }
     if ((a === 'adm.add' || a === 'adm.upd') && b.t === 'plans' && b.o && 'variant' in b.o) { b.o.variant = Math.max(0, Math.floor(+b.o.variant) || 0); if (b.o.variant && ready(d)) { VC.t = 0; const V = await variants(d); if (!V[b.o.variant]) throw 'Variant ID ' + b.o.variant + ' not found in Keys Panel'; } }
     if ((a === 'adm.add' || a === 'adm.upd') && b.t === 'prods' && b.o && 'video' in b.o) { b.o.video = String(b.o.video || '').trim(); if (b.o.video && !/^(https:\/\/|\/api\?m=[a-f0-9]{24}$)/i.test(b.o.video)) throw 'Video link must start with https://'; }
+    if (a === 'adm.ch') {
+      d.chans = d.chans || []; d.emo = d.emo || []; d.folders = d.folders || [];
+      const M = /^\/api\?m=[a-f0-9]{24}$/, c = d.chans.find(x => x.id === +b.id);
+      const drop = async url => { if (!M.test(url)) return; const id = url.slice(-24), m = JSON.parse(await kv('GET', 'media:' + id) || 'null'); if (m) for (let i = 0; i < Math.ceil(m.size / m.cs); i++) await kv('DEL', 'media:' + id + ':' + i); await kv('DEL', 'media:' + id); };
+      if (b.op === 'add') { const name = String(b.name || '').trim().slice(0, 60); if (!name) throw 'Enter a channel name'; const id = nid(d); d.chans.push({ id, k: C.randomBytes(12).toString('hex'), name, desc: String(b.desc || '').slice(0, 200), posts: [] }); const f = d.folders.find(x => x.id === +b.folder); if (f) f.ch.push(id); }
+      else if (b.op === 'del' && c) { for (const p of c.posts) for (const f of p.files) await drop(f.url); d.chans = d.chans.filter(x => x !== c); }
+      else if (b.op === 'post' && c) {
+        const text = String(b.text || '').slice(0, 4000), files = (b.files || []).filter(f => M.test(f.url)).slice(0, 5).map(f => ({ url: f.url, name: String(f.name).slice(0, 100), type: String(f.type), size: +f.size }));
+        if (!text.trim() && !files.length) throw 'Write something or add a file';
+        c.posts.push({ id: nid(d), text, files, font: /^\w{0,12}$/.test(b.font || '') ? b.font || '' : '', ts: Date.now() }); if (c.posts.length > 200) for (const f of c.posts.shift().files) await drop(f.url);
+      } else if (b.op === 'delpost' && c) { const p = c.posts.find(x => x.id === +b.post); if (p) { for (const f of p.files) await drop(f.url); c.posts = c.posts.filter(x => x !== p); } }
+      else if (b.op === 'fadd') { const name = String(b.name || '').trim().slice(0, 60); if (!name) throw 'Enter a folder name'; d.folders.push({ id: nid(d), k: C.randomBytes(12).toString('hex'), name, ch: [] }); }
+      else if (b.op === 'fset') { const f = d.folders.find(x => x.id === +b.id); if (f) f.ch = (b.ch || []).map(Number).filter(i => d.chans.some(x => x.id === i)); }
+      else if (b.op === 'fdel') d.folders = d.folders.filter(x => x.id !== +b.id);
+      else if (b.op === 'tg' && c) {
+        const tk = d.set.tg_token, chat = d.set.tg_chat; if (!tk || !chat) throw 'Set the bot token and your chat ID in Admin > Telegram Import';
+        const l = /^(?:https?:\/\/)?t\.me\/(c\/)?([A-Za-z0-9_]+)(?:\/\d+)?\/(\d+)\/?(?:\?.*)?$/.exec(String(b.link || '').trim()); if (!l) throw 'Paste a Telegram post link, like https://t.me/channel/123';
+        const tg = async (m, body) => { const j = await (await fetch('https://api.telegram.org/bot' + tk + '/' + m, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(20000) })).json(); if (!j.ok) throw 'Telegram: ' + j.description; return j.result; };
+        const msg = await tg('forwardMessage', { chat_id: chat, from_chat_id: (l[1] ? '-100' : '@') + l[2], message_id: +l[3], disable_notification: true });
+        await tg('deleteMessage', { chat_id: chat, message_id: msg.message_id }).catch(() => { });
+        let text = msg.text || msg.caption || '';
+        const W = { bold: ['**', '**'], italic: ['__', '__'], underline: ['++', '++'], strikethrough: ['~~', '~~'], code: ['`', '`'], pre: ['```\n', '\n```'], blockquote: ['[quote]', '[/quote]'], expandable_blockquote: ['[menu=Read more]', '[/menu]'], spoiler: ['||', '||'] }, ins = [];
+        for (const e of msg.entities || msg.caption_entities || []) { const w = e.type === 'text_link' ? ['[', '](' + e.url + ')'] : W[e.type]; if (w) ins.push([e.offset, 1, w[0], e.length], [e.offset + e.length, 0, w[1], -e.length]); }
+        ins.sort((x, y) => y[0] - x[0] || y[1] - x[1] || x[3] - y[3]); for (const [at, , s] of ins) text = text.slice(0, at) + s + text.slice(at);
+        const files = [], f = msg.document || msg.video || msg.audio || msg.voice || msg.animation || (msg.photo && msg.photo[msg.photo.length - 1]);
+        if (f) {
+          if (f.file_size > 20 * 1048576) throw 'This file is over 20 MB, so a Telegram bot cannot download it';
+          const info = await tg('getFile', { file_id: f.file_id }), r = await fetch('https://api.telegram.org/file/bot' + tk + '/' + info.file_path, { signal: AbortSignal.timeout(30000) }); if (!r.ok) throw 'File download failed';
+          const buf = Buffer.from(await r.arrayBuffer()), cs = 262144, id = C.randomBytes(12).toString('hex');
+          let type = msg.photo ? 'image/jpeg' : f.mime_type || '';
+          if (!/^(video\/(mp4|webm)|audio\/(mpeg|mp4|aac|ogg|wav)|image\/(png|jpeg|gif|webp))$/.test(type) || (/^image/.test(type) && buf.length > 4e6)) type = 'application/octet-stream';
+          for (let i = 0; i * cs < buf.length; i++) if (await kv('SET', 'media:' + id + ':' + i, buf.subarray(i * cs, (i + 1) * cs).toString('base64')) !== 'OK') throw 'Storage is full or unavailable';
+          await kv('SET', 'media:' + id, JSON.stringify({ type, size: buf.length, cs }));
+          files.push({ url: '/api?m=' + id, name: f.file_name || info.file_path.split('/').pop(), type, size: buf.length });
+        }
+        if (!text && !files.length) throw 'Nothing to copy in that post';
+        c.posts.push({ id: nid(d), text: text.slice(0, 4096), files, ts: Date.now() });
+      }
+      else if (b.op === 'edit' && c) {
+        const name = String(b.name || '').trim().slice(0, 60), k = String(b.k || '').trim();
+        if (!name) throw 'Enter a channel name';
+        if (k !== c.k) { if (!/^[A-Za-z0-9_-]{4,40}$/.test(k)) throw 'Link name: 4 to 40 letters, numbers, - or _'; if ([...d.chans, ...d.folders].some(x => x.k === k)) throw 'That link name is already used'; c.k = k; }
+        c.name = name; c.desc = String(b.desc || '').slice(0, 200);
+      }
+      else if (b.op === 'editpost' && c) { const p = c.posts.find(x => x.id === +b.post), text = String(b.text || '').slice(0, 4096); if (!p) throw 'Post not found'; if (!text.trim() && !p.files.length) throw 'The post cannot be empty'; p.text = text; }
+      else if (b.op === 'emo') { const n = String(b.name || '').toLowerCase(); if (!/^[a-z0-9_]{1,20}$/.test(n) || !M.test(b.url)) throw 'Emoji name: a-z, 0-9, _ only'; if (d.emo.length >= 100 || d.emo.some(x => x.n === n)) throw 'Name already used or limit reached'; d.emo.push({ n, url: b.url }); }
+      else if (b.op === 'delemo') { for (const x of d.emo.filter(x => x.n === b.name)) await drop(x.url); d.emo = d.emo.filter(x => x.n !== b.name); }
+      else throw 'Unknown action';
+      await save(d); return out(200, { ok: 1 });
+    }
     if (a === 'adm.media') {
       const id = String(b.id), i = +b.i, size = +b.size, cs = 262144, total = Math.ceil(size / cs);
-      if (!/^[a-f0-9]{24}$/.test(id) || !/^(video\/(mp4|webm)|audio\/(mpeg|mp3|mp4|aac|ogg|wav|x-wav|x-m4a))$/.test(b.type)) throw 'Only MP4 / WEBM video or MP3 / M4A / OGG song';
+      if (!/^[a-f0-9]{24}$/.test(id) || !/^(video\/(mp4|webm)|audio\/(mpeg|mp3|mp4|aac|ogg|wav|x-wav|x-m4a)|image\/(png|jpeg|gif|webp)|application\/octet-stream)$/.test(b.type)) throw 'This file type is not supported';
       if (!(size > 0 && size <= 20 * 1048576) || !Number.isInteger(i) || i < 0 || i >= total || String(b.data).length > 700000) throw 'File must be under 20 MB';
       if (await kv('SET', 'media:' + id + ':' + i, b.data) !== 'OK') throw 'Upload failed: storage is full or unavailable';
       if (i === total - 1) await kv('SET', 'media:' + id, JSON.stringify({ type: b.type, size, cs }));
