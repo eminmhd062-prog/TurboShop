@@ -239,6 +239,43 @@ module.exports = async (req, res) => {
     if (a === 'adm.variants') { if (!ready(d)) throw 'Set Keys Panel API URL + key and turn it ON first'; VC.t = 0; return out(200, { v: Object.values(await variants(d)) }); }
     if ((a === 'adm.add' || a === 'adm.upd') && b.t === 'plans' && b.o && 'variant' in b.o) { b.o.variant = Math.max(0, Math.floor(+b.o.variant) || 0); if (b.o.variant && ready(d)) { VC.t = 0; const V = await variants(d); if (!V[b.o.variant]) throw 'Variant ID ' + b.o.variant + ' not found in Keys Panel'; } }
     if ((a === 'adm.add' || a === 'adm.upd') && b.t === 'prods' && b.o && 'video' in b.o) { b.o.video = String(b.o.video || '').trim(); if (b.o.video && !/^https:\/\//i.test(b.o.video)) throw 'Video link must start with https://'; }
+    if (a === 'adm.bulk') {
+      const clean = s => String(s).replace(/\s*\[\d{15,25}\]/g, '').trim(), norm = s => clean(s).replace(/[\p{So}\p{Sk}\p{Cf}\uFE0F]/gu, '').toLowerCase().replace(/\s+/g, ' ').trim() || clean(s);
+      const items = [], errs = []; let cat, prod, plan, inKeys = false;
+      String(b.text || '').replace(/^\uFEFF/, '').split(/\r?\n/).forEach((raw, i) => {
+        const line = raw.trim(); if (!line || line.startsWith('#')) return;
+        const m = line.match(/^(category|product|plan|keys|video)\s*:\s*(.*)$/i), bad = w => errs.push('Line ' + (i + 1) + ': ' + w);
+        if (!m) { if (inKeys && !line.includes('|')) plan.keys.push(line); else bad('not understood'); return; }
+        const k = m[1].toLowerCase(), v = m[2].trim(); inKeys = false;
+        if (k === 'keys') { if (!plan) return bad('Keys needs a Plan above it'); inKeys = true; if (v) plan.keys.push(v); return; }
+        if (!v) return bad('value missing');
+        if (k === 'category') { cat = { name: clean(v), prods: [] }; items.push(cat); prod = plan = null; }
+        else if (k === 'product') { plan = prod = null; if (!cat) return bad('Product needs a Category above it'); prod = { name: clean(v), plans: [] }; cat.prods.push(prod); }
+        else if (k === 'video') { if (!prod || !/^https:\/\//i.test(v)) return bad('Video needs a Product above it and an https link'); prod.video = v; }
+        else { plan = null; if (!prod) return bad('Plan needs a Product above it');
+          const q = v.split('|').map(x => x.trim()), price = Math.round(+String(q[1]).replace('₹', '')), vr = q[2] && q[2] !== '-' ? q[2] : '';
+          if (q.length < 2 || q.length > 3 || !q[0] || !(price > 0) || (vr && !/^\d{1,12}$/.test(vr))) return bad('use  Plan: 1 Day | 80 | 101');
+          plan = { name: clean(q[0]), price, variant: vr ? +vr : null, keys: [] }; prod.plans.push(plan); }
+      });
+      if (!items.length && !errs.length) errs.push('Nothing to add');
+      if (errs.length) throw errs.slice(0, 8).join(' | ');
+      const ids = items.flatMap(c => c.prods).flatMap(p => p.plans).map(p => p.variant).filter(Boolean);
+      if (ids.length && ready(d)) { VC.t = 0; const V = await variants(d), no = ids.filter(x => !V[x]); if (no.length) throw 'Variant ID not found in Keys Panel: ' + no.join(', '); }
+      let np = 0, nl = 0, up = 0;
+      const get = (list, test, name, make) => list.find(x => test(x) && norm(x.name) === norm(name)) || (list.push(make()), list[list.length - 1]);
+      for (const c of items) {
+        const dc = get(d.cats, () => true, c.name, () => ({ id: nid(d), name: c.name }));
+        for (const p of c.prods) {
+          const n0 = d.prods.length, dp = get(d.prods, x => x.cat === dc.id, p.name, () => ({ id: nid(d), cat: dc.id, name: p.name })); np += d.prods.length - n0; if (p.video) dp.video = p.video;
+          for (const pl of p.plans) {
+            const n1 = d.plans.length, dl = get(d.plans, x => x.prod === dp.id, pl.name, () => ({ id: nid(d), prod: dp.id, name: pl.name, price: pl.price, variant: pl.variant || 0 }));
+            if (d.plans.length > n1) nl++; else { up++; dl.price = pl.price; if (pl.variant !== null) dl.variant = pl.variant; }
+            for (const k of pl.keys) if (!d.keys.some(x => x.plan === dl.id && x.data === k)) d.keys.push({ id: nid(d), plan: dl.id, data: k, sold: 0 });
+          }
+        }
+      }
+      await save(d); return out(200, { msg: 'Done. New products: ' + np + ', new plans: ' + nl + ', updated plans: ' + up });
+    }
     if (a === 'adm.addplans') {
       const pr = d.prods.find(x => x.id === +b.prod); if (!pr) throw 'Select a product'; const rows = String(b.lines || '').split('\n').map(x => x.trim()).filter(Boolean); if (!rows.length) throw 'Type at least one plan';
       const list = rows.map(r => { const q = r.split(',').map(x => x.trim()); const price = Math.round(+q[1]); if (!q[0] || q[1] === undefined || q[1] === '' || !(price >= 0)) throw 'Wrong line: "' + r + '" (use: name, price)'; return { name: q[0].slice(0, 60), price, variant: Math.max(0, Math.floor(+q[2]) || 0) }; });
