@@ -1,0 +1,8 @@
+[{
+      "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "app.vercel.turbopanelshop.twa",
+        "sha256_cert_fingerprints": ["DC:A6:99:E7:1B:C6:65:35:B1:B9:79:1C:B1:92:B0:5A:3C:8A:16:F3:EE:DB:A7:4F:2D:5F:A4:11:27:10:3A:E6"]
+      }
+    }]
