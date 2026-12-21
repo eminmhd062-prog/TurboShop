@@ -235,15 +235,15 @@ async function refCfg(){CFG=await api('cfg');applyBrand()}
 function applyBrand(){document.title=CFG.shop||'Shop';let l=document.querySelector('link[rel=icon]');if(!l){l=document.createElement('link');l.rel='icon';document.head.appendChild(l)}if(CFG.logo)l.href=CFG.logo}
 async function init(){await refCfg();if(CFG.err)return $('#v').innerHTML=`<div class=c><span class=er>${E(CFG.err)}</span></div>`;const q=new URLSearchParams(location.search),k=q.get('login');if(k){history.replaceState(null,'',location.pathname);const j=await api('magicin',{k});if(j.t){T=j.t;localStorage.t=T}else say(j.err)}if(!T)return login();await go('dash')}
 const logoH=()=>CFG.logo?`<img src="${E(CFG.logo)}" alt="">`:'🔑',logoMini=()=>CFG.logo?`<img class=tl src="${E(CFG.logo)}" alt=""> `:'';
-let PW=0;
+let PW=1;
 function login(){
- $('#top').style.display='';$('#top').innerHTML=`${logoMini()}<span style=flex:1></span><button class=tk onclick="PW=0;login()">Sign in</button><button class=pill onclick="$('#e').focus()">+ Join</button>`;$('#sb').innerHTML='';$('#fab').style.display='none';
+ $('#top').style.display='';$('#top').innerHTML=`${logoMini()}<span style=flex:1></span><button class=tk onclick="PW=1;login()">Sign in</button><button class=pill onclick="$('#e').focus()">+ Join</button>`;$('#sb').innerHTML='';$('#fab').style.display='none';
  const pw=PW||!CFG.mail;
  $('#v').innerHTML=`<div class=lg><div class=logo>${logoH()}</div><h1>${E(CFG.shop)}<span class=dot>.</span></h1><p class=sub>${pw?E(CFG.tagline||'Sign in to continue.'):'We email you a one-time sign-in link. Click it and you are in — no password to remember.'}</p>
  <div class=box>${CFG.google?'<div id=gb style="display:flex;justify-content:center"></div><div class=or><span>or by email</span></div>':''}${MSG}
  <form onsubmit="${pw?'auth(PW==2)':'magic()'};return false">${PW==2?'<input id=n placeholder=Name>':''}<input id=e type=email placeholder="you@example.com" required>${pw?'<input id=p type=password placeholder=Password required><input id=r type=hidden>':''}<button class=b>${pw?(PW==2?'Create account':'Sign in'):'➤ Email me a sign-in link'}</button></form>
  <small>${pw?`<a onclick="PW=PW==2?1:2;login()">${PW==2?'I already have an account':'Create an account'}</a>${CFG.mail?' · <a onclick="PW=0;login()">Use email link</a>':''}`:'New addresses get an account automatically. <a onclick="PW=1;login()">Use password</a>'}</small></div></div>`;MSG='';
- $('.lg').insertAdjacentHTML('beforeend','<p class=new>New here? <a onclick="'+(CFG.mail?'$(\'#e\').focus()':'PW=2;login()')+'">Create an account</a>'+(CFG.mail?' — it is the same sign-in link.':'')+'</p>');
+ $('.lg').insertAdjacentHTML('beforeend','<p class=new>New here? <a onclick="'+'PW=2;login()'+'">Create an account</a>'+'</p>');
  $('#r')&&($('#r').value=new URLSearchParams(location.search).get('ref')||'');
  if(CFG.google&&!window.google){const s=document.createElement('script');s.src='https://accounts.google.com/gsi/client';s.onload=gbtn;document.head.appendChild(s)}else if(CFG.google)gbtn()}
 function find(){const v=$('#q').value.trim().toLowerCase();document.querySelectorAll('.pr').forEach(e=>e.style.display=e.dataset.n.toLowerCase().includes(v)?'':'none')}
