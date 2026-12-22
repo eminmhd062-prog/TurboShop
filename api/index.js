@@ -148,6 +148,15 @@ module.exports = async (req, res) => {
     if (!/^[a-f0-9]{24}$/.test(mid)) return out(404, {});
     const meta = JSON.parse(await kv('GET', 'media:' + mid) || 'null'); if (!meta) return out(404, {});
     if (meta.big && /^https:\/\/t\.me\//.test(meta.link || '')) { res.setHeader('Location', meta.link); return res.status(302).end(); }
+    if (meta.emo && meta.tg) {
+      try {
+        const tk = (await load()).set.tg_token, g = await (await fetch('https://api.telegram.org/bot' + tk + '/getFile?file_id=' + encodeURIComponent(meta.tg))).json(); if (!g.ok) return out(404, {});
+        const r = await fetch('https://api.telegram.org/file/bot' + tk + '/' + g.result.file_path); if (!r.ok) return out(502, {});
+        res.setHeader('Cache-Control', 'public, max-age=31536000, s-maxage=31536000, immutable'); res.setHeader('Content-Type', meta.type); res.setHeader('X-Content-Type-Options', 'nosniff'); return res.status(200).send(Buffer.from(await r.arrayBuffer()));
+      } catch (e) { return out(502, {}); }
+    }
+    if (meta.emo) res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+    if (meta.emo) { res.setHeader('Content-Type', meta.type); res.setHeader('X-Content-Type-Options', 'nosniff'); return res.status(200).send(Buffer.from(await kv('GET', 'media:' + mid + ':0') || '', 'base64')); }
     if (meta.tg) {
       try {
         const tk = (await load()).set.tg_token, g = await (await fetch('https://api.telegram.org/bot' + tk + '/getFile?file_id=' + encodeURIComponent(meta.tg))).json(); if (!g.ok) return out(404, {});
@@ -392,7 +401,27 @@ module.exports = async (req, res) => {
         const files = Array.isArray(b.files) ? b.files.map(f => p.files.find(o => o.url === f.url) || (M.test(f.url) ? { url: f.url, name: String(f.name).slice(0, 100), type: String(f.type), size: +f.size } : null)).filter(Boolean).slice(0, 5) : p.files;
         if (!text.trim() && !files.length) throw 'The post cannot be empty'; for (const o of p.files) if (!files.some(f => f.url === o.url)) await drop(o.url);
         p.text = text; p.files = files; if (/^\w{0,12}$/.test(b.font || '')) p.font = b.font || ''; }
-      else if (b.op === 'emo') { const n = String(b.name || '').toLowerCase(); if (!/^[a-z0-9_]{1,20}$/.test(n) || !M.test(b.url)) throw 'Emoji name: a-z, 0-9, _ only'; if (d.emo.length >= 100 || d.emo.some(x => x.n === n)) throw 'Name already used or limit reached'; d.emo.push({ n, url: b.url }); }
+      else if (b.op === 'emopack') { // import a Telegram emoji / sticker pack, 8 per call
+        const tk = d.set.tg_token; if (!tk) throw 'Set your bot token in Admin > Telegram Import first';
+        const m = /^(?:(?:https?:\/\/)?(?:t|telegram)\.me\/(?:addemoji|addstickers)\/)?([A-Za-z0-9_]{1,64})\/?$/.exec(String(b.link || '').trim()); if (!m) throw 'Paste a pack link like https://t.me/addemoji/PackName';
+        const call = async q => (await (await fetch('https://api.telegram.org/bot' + tk + '/' + q, { signal: AbortSignal.timeout(20000) })).json());
+        const set = await call('getStickerSet?name=' + m[1]); if (!set.ok) throw 'Telegram: ' + set.description;
+        const all = set.result.stickers, off = Math.max(0, Math.floor(+b.off) || 0), pack = m[1].toLowerCase();
+        const got = await Promise.all(all.slice(off, off + 8).map(async (s, i) => {
+          if (d.emo.some(x => x.u === s.file_unique_id)) return null;
+          try {
+            const id = C.randomBytes(12).toString('hex'), t = s.is_video ? 'v' : s.is_animated ? 't' : '';
+            if (await kv('SET', 'media:' + id, JSON.stringify({ type: t === 'v' ? 'video/webm' : t ? 'application/gzip' : 'image/webp', size: s.file_size || 1, cs: 262144, emo: 1, tg: s.file_id })) !== 'OK') return 0;
+            const tail = '_' + (off + i + 1); let n = pack.slice(0, 20 - tail.length) + tail, k = 1; while (d.emo.some(x => x.n === n)) n = 'e' + (k++) + tail;
+            return { n, url: '/api?m=' + id, t, u: s.file_unique_id, p: pack };
+          } catch { return 0; }
+        }));
+        for (const e of got) if (e) { if (d.emo.length >= 600) throw 'Emoji limit (600) reached'; d.emo.push(e); }
+        await save(d); return out(200, { total: all.length, next: off + 8 < all.length ? off + 8 : null, added: got.filter(Boolean).length, skipped: got.filter(x => x === null).length, failed: got.filter(x => x === 0).length }); }
+      else if (b.op === 'delpack') { for (const x of d.emo.filter(x => x.p === b.name)) await drop(x.url); d.emo = d.emo.filter(x => x.p !== b.name); }
+      else if (b.op === 'emo') { const n = String(b.name || '').toLowerCase(); if (!/^[a-z0-9_]{1,20}$/.test(n) || !M.test(b.url)) throw 'Emoji name: a-z, 0-9, _ only'; if (d.emo.length >= 600 || d.emo.some(x => x.n === n)) throw 'Name already used or limit reached';
+        const mid = b.url.slice(-24), mm = JSON.parse(await kv('GET', 'media:' + mid) || 'null'); if (!mm || !mm.tg) { await drop(b.url); throw 'Set the bot token and your chat ID in Admin > Telegram Import first'; }
+        await kv('SET', 'media:' + mid, JSON.stringify({ ...mm, emo: 1 })); d.emo.push({ n, url: b.url }); }
       else if (b.op === 'delemo') { for (const x of d.emo.filter(x => x.n === b.name)) await drop(x.url); d.emo = d.emo.filter(x => x.n !== b.name); }
       else throw 'Unknown action';
       await save(d); return out(200, { ok: 1 });
@@ -407,7 +436,7 @@ module.exports = async (req, res) => {
         if (d.set.tg_token && d.set.tg_chat) {
           const parts = []; for (let n = 0; n < total; n++) parts.push(Buffer.from(await kv('GET', 'media:' + id + ':' + n) || '', 'base64'));
           const fd = new FormData(); fd.append('chat_id', d.set.tg_chat); fd.append('disable_content_type_detection', 'true'); fd.append('document', new Blob(parts), String(b.name || 'file').slice(0, 100));
-          const j = await (await fetch('https://api.telegram.org/bot' + d.set.tg_token + '/sendDocument', { method: 'POST', body: fd, signal: AbortSignal.timeout(40000) })).json(); if (!j.ok) throw 'Telegram: ' + j.description;
+          const j = await (await fetch('https://api.telegram.org/bot' + d.set.tg_token + '/sendDocument', { method: 'POST', body: fd, signal: AbortSignal.timeout(40000) })).json(); if (!j.ok) { for (let n = 0; n < total; n++) await kv('DEL', 'media:' + id + ':' + n); throw 'Telegram: ' + j.description; }
           const x = j.result.document || j.result.animation || j.result.video || j.result.audio || j.result.sticker; meta.tg = x.file_id;
           for (let n = 0; n < total; n++) await kv('DEL', 'media:' + id + ':' + n);
         }
