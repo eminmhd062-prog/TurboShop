@@ -100,7 +100,7 @@ async function tgSync(load0, up) {
   const msg = up.message || up.edited_message; if (!msg || !msg.chat) return;
   const s = load0.tgs || {}, tk = load0.set.tg_token, chat = String(msg.chat.id), raw = msg.text || msg.caption || '';
   const code = /^\/connect(?:@\w+)?\s+(\w+)/.exec(raw);
-  if (code) { if (code[1] !== s.code || Date.now() > s.exp) return; const d = await load(); d.tgs = { secret: s.secret, chat }; await save(d);
+  if (code) { if (code[1] !== s.code || Date.now() > s.exp) return; const d = await load(); d.tgs = { ...d.tgs, chat, code: '' }; await save(d);
     await tgCall(tk, 'sendMessage', { chat_id: chat, text: 'Connected. New posts in topics (not General) will appear on the site.' }).catch(() => { }); return; }
   if (chat !== s.chat || !msg.is_topic_message || raw.startsWith('/')) return;
   const thread = msg.message_thread_id, key = chat + ':' + thread;
@@ -144,7 +144,7 @@ async function tgSync(load0, up) {
     file = { url: '/api?m=' + id, name: String(f.file_name || (big ? 'photo.jpg' : 'file')).slice(0, 100), type: meta.type, size, mid: msg.message_id, ...(meta.big && { link }) }; }
   const g = msg.media_group_id || '';
   let p = c.posts.find(x => (x.ms || []).includes(msg.message_id)) || (g && c.posts.find(x => x.g === g));
-  if (!p && (text.trim() || file)) { p = { id: nid(d), text: '', files: [], ts: msg.date * 1000, ms: [], g }; c.posts.push(p); if (c.posts.length > 200) c.posts.shift(); }
+  if (!p && (text.trim() || file)) { p = { id: nid(d), text: '', files: [], ts: msg.date * 1000, ms: [], g }; c.posts.push(p); c.posts.sort((x, y) => x.ts - y.ts); if (c.posts.length > 500) c.posts.shift(); }
   if (p) { if (!p.ms.includes(msg.message_id)) p.ms.push(msg.message_id);
     if (text || !g) p.text = text;
     if (file) { const i = p.files.findIndex(x => x.mid === msg.message_id); if (i < 0) p.files.push(file); else p.files[i] = file; } }
@@ -464,9 +464,51 @@ module.exports = async (req, res) => {
         if (b.off) { await tgCall(tk, 'deleteWebhook', {}); delete d.tgs; await save(d); return out(200, { ok: 1 }); }
         const url = (process.env.SITE_URL || 'https://' + (process.env.VERCEL_PROJECT_PRODUCTION_URL || req.headers.host)).replace(/\/$/, '') + '/api?tghook=1';
         const info = await tgCall(tk, 'getWebhookInfo', {}); if (info.url && info.url !== url) throw 'This bot is already used by another app. Make a new bot for the site';
-        d.tgs = { secret: (d.tgs && d.tgs.secret) || C.randomBytes(24).toString('hex'), chat: d.tgs && d.tgs.chat, code: C.randomBytes(4).toString('hex'), exp: Date.now() + 36e5 };
+        d.tgs = { ...d.tgs, secret: (d.tgs && d.tgs.secret) || C.randomBytes(24).toString('hex'), chat: d.tgs && d.tgs.chat, code: C.randomBytes(4).toString('hex'), exp: Date.now() + 36e5 };
         await save(d); await tgCall(tk, 'setWebhook', { url, secret_token: d.tgs.secret, allowed_updates: ['message', 'edited_message'], max_connections: 1 });
         return out(200, { code: d.tgs.code }); }
+      else if (b.op === 'tghist') { // copy old topic messages, oldest first
+        const tk = d.set.tg_token, s = d.tgs || {}, box = d.set.tg_chat;
+        if (!s.chat) throw 'Connect the group first (Get code)';
+        if (!box || String(box) === s.chat) throw 'Set your own chat ID in Admin > Telegram Import';
+        const apiId = +b.apiId || s.apiId, apiHash = String(b.apiHash || '').trim() || s.apiHash;
+        if (!apiId || !apiHash) throw 'Enter API ID and API Hash from my.telegram.org';
+        const { TelegramClient, Api } = require('telegram'), { StringSession } = require('telegram/sessions'), bigInt = require('big-integer');
+        const client = new TelegramClient(new StringSession(s.sess || ''), apiId, apiHash, { connectionRetries: 2 });
+        client.setLogLevel('error');
+        try {
+          await client.start({ botAuthToken: tk, onError: e => { throw e; } });
+          d.tgs = { ...s, apiId, apiHash, sess: client.session.save() }; await save(d);
+          const channel = new Api.InputChannel({ channelId: bigInt(s.chat.replace(/^-100/, '')), accessHash: bigInt(0) });
+          const read = async ids => (await client.invoke(new Api.channels.GetMessages({ channel, id: ids.map(id => new Api.InputMessageID({ id })) }))).messages;
+          let last = +b.last;
+          if (!last) { const t = await tgCall(tk, 'sendMessage', { chat_id: s.chat, text: 'Copying old posts…', disable_notification: true }); last = t.message_id; await tgCall(tk, 'deleteMessage', { chat_id: s.chat, message_id: t.message_id }).catch(() => { }); }
+          let from = Math.max(1, +b.from || 1), done = 0, wait = 0, skipped = 0;
+          const info = await tgCall(tk, 'getChat', { chat_id: s.chat });
+          const list = await read(Array.from({ length: Math.max(0, Math.min(50, last - from + 1)) }, (_, i) => from + i));
+          const thread = m => m.replyTo && m.replyTo.forumTopic ? m.replyTo.replyToTopId || m.replyTo.replyToMsgId : 0;
+          const roots = [...new Set(list.map(thread).filter(Boolean))], names = {};
+          if (roots.length) for (const r of await read(roots)) if (r.action && r.action.title) names[r.id] = r.action.title;
+          for (const m of list) {
+            if (done >= 8) break;
+            const act = m.action && m.action.className, T = act === 'MessageActionTopicCreate' ? m.id : thread(m);
+            const have = (await load()).chans.find(c => c.tg === s.chat + ':' + T);
+            if (!T || m.className === 'MessageEmpty' || (have && have.posts.some(p => (p.ms || []).includes(m.id)))) { from = m.id + 1; continue; }
+            const base = { chat: { id: +s.chat, title: info.title, username: info.username }, is_topic_message: true, message_thread_id: T, message_id: m.id, date: m.date };
+            if (act) { if (act === 'MessageActionTopicCreate') await tgSync(d, { message: { ...base, forum_topic_created: { name: m.action.title } } }); }
+            else {
+              try {
+                const r = await tgCall(tk, 'forwardMessage', { chat_id: box, from_chat_id: s.chat, message_id: m.id, disable_notification: true });
+                await tgCall(tk, 'deleteMessage', { chat_id: box, message_id: r.message_id }).catch(() => { });
+                await tgSync(d, { message: { ...r, ...base, media_group_id: m.groupedId ? String(m.groupedId) : '', reply_to_message: names[T] ? { forum_topic_created: { name: names[T] } } : undefined } });
+                done++;
+              } catch (e) { const w = /retry after (\d+)/i.exec(String(e)); if (w) { wait = +w[1]; break; } if (/chat not found|bot was blocked/i.test(String(e))) throw 'Open your bot, press Start, then check the chat ID'; skipped++; }
+            }
+            from = m.id + 1;
+          }
+          return out(200, { next: from <= last ? from : null, last, done, skipped, wait });
+        } finally { await client.destroy().catch(() => { }); }
+      }
       else if (b.op === 'emopack') { // import a Telegram emoji / sticker pack, 8 per call
         const tk = d.set.tg_token; if (!tk) throw 'Set your bot token in Admin > Telegram Import first';
         const m = /^(?:(?:https?:\/\/)?(?:t|telegram)\.me\/(?:addemoji|addstickers)\/)?([A-Za-z0-9_]{1,64})\/?$/.exec(String(b.link || '').trim()); if (!m) throw 'Paste a pack link like https://t.me/addemoji/PackName';
