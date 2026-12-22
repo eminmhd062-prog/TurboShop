@@ -17,7 +17,7 @@ const nid = d => d.n++;
 const ADMIN_DEFAULT = 'smr319mgm@gmail.com';
 const admEmail = d => (d.set.admin_email || process.env.ADMIN_EMAIL || ADMIN_DEFAULT).trim().toLowerCase();
 const isAdm = (d, u) => u && u.email === admEmail(d);
-const pub = u => ({ id: u.id, name: u.name, email: u.email, balance: u.balance, ref: u.ref, api_key: u.api_key, rs: u.rs ? 1 : 0 });
+const pub = u => ({ id: u.id, name: u.name, email: u.email, balance: u.balance, ref: u.ref, api_key: u.api_key, rs: u.rs ? 1 : 0, ask: u.ask ? 1 : 0, gname: u.ask && u.gname || '' });
 const stock = (d, pid) => d.keys.filter(k => k.plan === pid && !k.sold).length;
 function addUser(d, email, name, pw, ref) {
   const r = ref && d.users.find(x => x.ref === ref);
@@ -181,7 +181,7 @@ module.exports = async (req, res) => {
     if (!U) return out(500, { err: 'Database not connected. Add Upstash Redis (KV) in Vercel > Storage.' });
     const b0 = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : req.body || {}, b = { ...(req.query || {}), ...b0 }, a = String(b.a || b.action || ''), d = await load(); let dirty = false;
     // rate limit: tries per IP in 10 minutes
-    const LIM = { login: 10, register: 5, payverify: 10 }[a];
+    const LIM = { login: 10, register: 5, payverify: 10, forgot: 5, reset: 10 }[a];
     if (LIM) { const ip = String(req.headers['x-real-ip'] || req.headers['x-forwarded-for'] || '').split(',')[0].trim(), k = 'rl:' + a + ':' + ip; const n = await kv('INCR', k); if (n === 1) await kv('EXPIRE', k, 600); if (n > LIM) return out(200, { err: 'Too many attempts. Try again after 10 minutes.' }); }
     const done = async o => { if (dirty) await save(d); return out(200, o); };
     // ---------- Reseller API (same protocol as the Keys Panel: x-master-key header OR api_key field; actions balance/variants/buy/status/history) ----------
@@ -235,7 +235,7 @@ module.exports = async (req, res) => {
       const hh = C.createHash('sha256').update(String(b.k || '')).digest('hex'), m = (d.ml || []).find(x => x.h === hh && x.exp > Date.now());
       if (!m) throw 'This sign-in link has expired or was already used';
       d.ml = d.ml.filter(x => x !== m);
-      let u = d.users.find(x => x.email === m.em); if (u && u.ban) throw 'Account blocked'; if (!u) u = addUser(d, m.em, '', null, m.ref);
+      let u = d.users.find(x => x.email === m.em); if (u && u.ban) throw 'Account blocked'; if (!u) { u = addUser(d, m.em, '', null, m.ref); u.ask = 1; }
       await save(d); return out(200, { t: mk(u.id) });
     }
     if (a === 'login' && process.env.ADMIN_PASSWORD && String(b.email || '').trim().toLowerCase() === admEmail(d)) {
@@ -243,7 +243,31 @@ module.exports = async (req, res) => {
       if (!C.timingSafeEqual(H(b.pw), H(process.env.ADMIN_PASSWORD))) throw 'Wrong email or password';
       let u = d.users.find(x => x.email === admEmail(d)); if (!u) { u = addUser(d, admEmail(d), 'Admin', null); await save(d); } return out(200, { t: mk(u.id) });
     }
-    if (a === 'login') { const u = d.users.find(x => x.email === String(b.email).trim().toLowerCase()); if (!u || u.ban || !u.pw || !cp(b.pw, u.pw)) throw 'Wrong email or password'; return out(200, { t: mk(u.id) }); }
+    if (a === 'login') { const em = String(b.email || '').trim().toLowerCase(); let u = d.users.find(x => x.email === em);
+      if (!u) { if (!/^\S+@\S+\.\S+$/.test(em) || em === admEmail(d)) throw 'Wrong email or password'; if (String(b.pw || '').length < 6) throw 'New email: choose a password with 6 or more characters'; u = addUser(d, em, '', b.pw, b.ref); u.ask = 1; await save(d); }
+      else if (u.ban || !u.pw || !cp(b.pw, u.pw)) throw 'Wrong email or password';
+      return out(200, { t: mk(u.id) }); }
+    if (a === 'forgot') {
+      const em = String(b.email || '').trim().toLowerCase(), now = Date.now();
+      if (!d.set.gmail || !d.set.app_pw) throw 'Password reset is not set up';
+      const u = d.users.find(x => x.email === em && !x.ban);
+      d.otp = (d.otp || []).filter(x => x.exp > now);
+      if (u && em !== admEmail(d) && !d.otp.some(x => x.em === em && x.exp - now > 540000)) {
+        const code = String(C.randomInt(100000, 1000000));
+        d.otp = d.otp.filter(x => x.em !== em); d.otp.push({ em, h: hm(em + ':' + code), exp: now + 600000, tries: 0 }); await save(d);
+        await require('nodemailer').createTransport({ service: 'gmail', connectionTimeout: 10000, socketTimeout: 20000, auth: { user: d.set.gmail.trim(), pass: d.set.app_pw.replace(/\s/g, '') } })
+          .sendMail({ from: { name: d.set.shop_name, address: d.set.gmail.trim() }, to: em, subject: code + ' is your ' + d.set.shop_name + ' code', text: 'Your password reset code is ' + code + '. It is valid for 10 minutes. If you did not ask for it, ignore this email.' });
+      }
+      return out(200, { ok: 1 });
+    }
+    if (a === 'reset') {
+      const em = String(b.email || '').trim().toLowerCase(), o = (d.otp || []).find(x => x.em === em && x.exp > Date.now());
+      if (String(b.pw || '').length < 6) throw 'Password must be 6 or more characters';
+      if (!o || o.tries >= 5) throw 'Code expired. Ask for a new one';
+      if (o.h !== hm(em + ':' + String(b.code || '').trim())) { o.tries++; await save(d); throw 'Wrong code'; }
+      const u = d.users.find(x => x.email === em && !x.ban); if (!u) throw 'Code expired. Ask for a new one';
+      u.pw = hp(b.pw); d.otp = d.otp.filter(x => x !== o); await save(d); return out(200, { t: mk(u.id) });
+    }
     if (a === 'register') {
       const em = String(b.email || '').trim().toLowerCase(); if (!/^\S+@\S+\.\S+$/.test(em) || String(b.pw || '').length < 6) throw 'Valid email and 6+ char password required';
       if (em === admEmail(d)) throw 'This email cannot sign up here'; if (d.users.find(x => x.email === em)) throw 'Email already registered'; const u = addUser(d, em, b.name, b.pw, b.ref); dirty = true; await save(d); return out(200, { t: mk(u.id) });
@@ -251,15 +275,17 @@ module.exports = async (req, res) => {
     if (a === 'google') {
       const cid = d.set.google_client_id; const r = await (await fetch('https://oauth2.googleapis.com/tokeninfo?id_token=' + encodeURIComponent(b.credential || ''), { signal: AbortSignal.timeout(10000) })).json();
       if (!cid || r.aud !== cid || String(r.email_verified) !== 'true') throw 'Google login failed';
-      let u = d.users.find(x => x.email === r.email.toLowerCase()); if (!u) { u = addUser(d, r.email.toLowerCase(), r.name, null, b.ref); await save(d); } return out(200, { t: mk(u.id) });
+      let u = d.users.find(x => x.email === r.email.toLowerCase()); if (!u) { u = addUser(d, r.email.toLowerCase(), r.name, null, b.ref); u.ask = 1; u.gname = r.name || ''; await save(d); } return out(200, { t: mk(u.id) });
     }
     const u = d.users.find(x => x.id === rd(req.headers.authorization) && !x.ban); if (!u) return out(401, { err: 'login' });
+    if (a === 'setname') { const name = String(b.name || '').trim().slice(0, 40); if (!name) throw 'Enter your name'; u.name = name; delete u.ask; delete u.gname; await save(d); return out(200, { ok: 1 }); }
     const adm = isAdm(d, u);
     if (d.set.maintenance === '1' && !adm) return out(200, { maint: 1 });
     if (a === 'me') {
       const my = d.orders.filter(o => o.uid === u.id), day = new Date().setHours(0, 0, 0, 0), mon = new Date(new Date().setDate(1)).setHours(0, 0, 0, 0), S = (t) => my.filter(o => o.ts >= t);
       const cnt = {}; d.orders.forEach(o => cnt[o.uid] = (cnt[o.uid] || 0) + 1);
-      return out(200, { u: pub(u), adm, st: { ds: S(day).length, ms: S(mon).length, dr: S(day).reduce((x, o) => x + o.price, 0), mr: S(mon).reduce((x, o) => x + o.price, 0) },
+      const jf = (d.folders || []).filter(f => (u.jf || []).includes(f.id)).flatMap(f => f.ch), mych = (d.chans || []).some(c => c.k && ((u.jc || []).includes(c.id) || jf.includes(c.id)));
+      return out(200, { u: { ...pub(u), mych }, adm, st: { ds: S(day).length, ms: S(mon).length, dr: S(day).reduce((x, o) => x + o.price, 0), mr: S(mon).reduce((x, o) => x + o.price, 0) },
         top: Object.entries(cnt).sort((x, y) => y[1] - x[1]).slice(0, 5).map(([i, n]) => ({ name: (d.users.find(x => x.id == i) || {}).name, n })), friends: d.users.filter(x => x.by === u.id).length });
     }
     if (a === 'catalog') { let V = {}; if (ready(d)) { try { V = await variants(d); } catch (e) { } } return out(200, { cats: d.cats, prods: d.prods, plans: d.plans.map(p => ({ ...p, api: p.variant ? 1 : 0, stock: p.variant && ready(d) ? (noStock(V[p.variant]) ? 0 : 1) : stock(d, p.id) })) }); }
@@ -362,7 +388,10 @@ module.exports = async (req, res) => {
         if (k !== c.k) { if (!/^[A-Za-z0-9_-]{4,40}$/.test(k)) throw 'Link name: 4 to 40 letters, numbers, - or _'; if ([...d.chans, ...d.folders].some(x => x.k === k)) throw 'That link name is already used'; c.k = k; }
         c.name = name; c.desc = String(b.desc || '').slice(0, 200);
       }
-      else if (b.op === 'editpost' && c) { const p = c.posts.find(x => x.id === +b.post), text = String(b.text || '').slice(0, 4096); if (!p) throw 'Post not found'; if (!text.trim() && !p.files.length) throw 'The post cannot be empty'; p.text = text; }
+      else if (b.op === 'editpost' && c) { const p = c.posts.find(x => x.id === +b.post), text = String(b.text || '').slice(0, 4096); if (!p) throw 'Post not found';
+        const files = Array.isArray(b.files) ? b.files.map(f => p.files.find(o => o.url === f.url) || (M.test(f.url) ? { url: f.url, name: String(f.name).slice(0, 100), type: String(f.type), size: +f.size } : null)).filter(Boolean).slice(0, 5) : p.files;
+        if (!text.trim() && !files.length) throw 'The post cannot be empty'; for (const o of p.files) if (!files.some(f => f.url === o.url)) await drop(o.url);
+        p.text = text; p.files = files; if (/^\w{0,12}$/.test(b.font || '')) p.font = b.font || ''; }
       else if (b.op === 'emo') { const n = String(b.name || '').toLowerCase(); if (!/^[a-z0-9_]{1,20}$/.test(n) || !M.test(b.url)) throw 'Emoji name: a-z, 0-9, _ only'; if (d.emo.length >= 100 || d.emo.some(x => x.n === n)) throw 'Name already used or limit reached'; d.emo.push({ n, url: b.url }); }
       else if (b.op === 'delemo') { for (const x of d.emo.filter(x => x.n === b.name)) await drop(x.url); d.emo = d.emo.filter(x => x.n !== b.name); }
       else throw 'Unknown action';
