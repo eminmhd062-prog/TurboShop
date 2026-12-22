@@ -100,10 +100,10 @@ async function tgSync(load0, up) {
   const msg = up.message || up.edited_message; if (!msg || !msg.chat) return;
   const s = load0.tgs || {}, tk = load0.set.tg_token, chat = String(msg.chat.id), raw = msg.text || msg.caption || '';
   const code = /^\/connect(?:@\w+)?\s+(\w+)/.exec(raw);
-  if (code) { if (code[1] !== s.code || Date.now() > s.exp) return; const d = await load(); d.tgs = { ...d.tgs, chat, code: '' }; await save(d);
-    await tgCall(tk, 'sendMessage', { chat_id: chat, text: 'Connected. New posts in topics (not General) will appear on the site.' }).catch(() => { }); return; }
-  if (chat !== s.chat || !msg.is_topic_message || raw.startsWith('/')) return;
-  const thread = msg.message_thread_id, key = chat + ':' + thread;
+  if (code) { if (code[1] !== s.code || Date.now() > s.exp) return; const d = await load(); d.tgs = { ...d.tgs, chat, title: msg.chat.title || '', code: '', from: 1, last: msg.message_id, todo: 1 }; await save(d);
+    await tgCall(tk, 'sendMessage', { chat_id: chat, ...(msg.is_topic_message && { message_thread_id: msg.message_thread_id }), text: 'Connected ✅ New posts sync automatically. Keep the site admin page open while old posts are copied.' }).catch(() => { }); return; }
+  if (chat !== s.chat || !(msg.is_topic_message || msg.forum_topic_created || msg.forum_topic_edited) || raw.startsWith('/')) return;
+  const thread = msg.message_thread_id || msg.message_id, key = chat + ':' + thread;
   const born = msg.forum_topic_created || (msg.reply_to_message && msg.reply_to_message.forum_topic_created);
   const tname = (msg.forum_topic_edited && msg.forum_topic_edited.name) || (born && born.name) || '';
   const big = msg.photo && msg.photo[msg.photo.length - 1];
@@ -465,8 +465,12 @@ module.exports = async (req, res) => {
         const url = (process.env.SITE_URL || 'https://' + (process.env.VERCEL_PROJECT_PRODUCTION_URL || req.headers.host)).replace(/\/$/, '') + '/api?tghook=1';
         const info = await tgCall(tk, 'getWebhookInfo', {}); if (info.url && info.url !== url) throw 'This bot is already used by another app. Make a new bot for the site';
         d.tgs = { ...d.tgs, secret: (d.tgs && d.tgs.secret) || C.randomBytes(24).toString('hex'), chat: d.tgs && d.tgs.chat, code: C.randomBytes(4).toString('hex'), exp: Date.now() + 36e5 };
+        if (+b.apiId && b.apiHash) { d.tgs.apiId = +b.apiId; d.tgs.apiHash = String(b.apiHash).trim(); }
         await save(d); await tgCall(tk, 'setWebhook', { url, secret_token: d.tgs.secret, allowed_updates: ['message', 'edited_message'], max_connections: 1 });
         return out(200, { code: d.tgs.code }); }
+      else if (b.op === 'tgstatus') { const tk = d.set.tg_token, s = d.tgs || {}; let admin = 0, err = '';
+        if (tk && s.chat) { try { const me = await tgCall(tk, 'getMe', {}); admin = (await tgCall(tk, 'getChatMember', { chat_id: s.chat, user_id: me.id })).status === 'administrator' ? 1 : 0; const w = await tgCall(tk, 'getWebhookInfo', {}); err = w.url ? (w.last_error_date > Date.now() / 1000 - 600 ? w.last_error_message : '') : 'Webhook is off. Press Get code again'; } catch (e) { err = String(e); } }
+        return out(200, { chat: s.chat || '', title: s.title || '', todo: s.todo ? 1 : 0, api: s.apiId && s.apiHash ? 1 : 0, admin, err }); }
       else if (b.op === 'tghist') { // copy old topic messages, oldest first
         const tk = d.set.tg_token, s = d.tgs || {}, box = d.set.tg_chat;
         if (!s.chat) throw 'Connect the group first (Get code)';
@@ -481,9 +485,9 @@ module.exports = async (req, res) => {
           d.tgs = { ...s, apiId, apiHash, sess: client.session.save() }; await save(d);
           const channel = new Api.InputChannel({ channelId: bigInt(s.chat.replace(/^-100/, '')), accessHash: bigInt(0) });
           const read = async ids => (await client.invoke(new Api.channels.GetMessages({ channel, id: ids.map(id => new Api.InputMessageID({ id })) }))).messages;
-          let last = +b.last;
+          let last = +b.last || s.last;
           if (!last) { const t = await tgCall(tk, 'sendMessage', { chat_id: s.chat, text: 'Copying old posts…', disable_notification: true }); last = t.message_id; await tgCall(tk, 'deleteMessage', { chat_id: s.chat, message_id: t.message_id }).catch(() => { }); }
-          let from = Math.max(1, +b.from || 1), done = 0, wait = 0, skipped = 0;
+          let from = Math.max(1, s.from || 1), done = 0, wait = 0, skipped = 0;
           const info = await tgCall(tk, 'getChat', { chat_id: s.chat });
           const list = await read(Array.from({ length: Math.max(0, Math.min(50, last - from + 1)) }, (_, i) => from + i));
           const thread = m => m.replyTo && m.replyTo.forumTopic ? m.replyTo.replyToTopId || m.replyTo.replyToMsgId : 0;
@@ -492,7 +496,7 @@ module.exports = async (req, res) => {
           for (const m of list) {
             if (done >= 8) break;
             const act = m.action && m.action.className, T = act === 'MessageActionTopicCreate' ? m.id : thread(m);
-            const have = (await load()).chans.find(c => c.tg === s.chat + ':' + T);
+            const have = ((await load()).chans || []).find(c => c.tg === s.chat + ':' + T);
             if (!T || m.className === 'MessageEmpty' || (have && have.posts.some(p => (p.ms || []).includes(m.id)))) { from = m.id + 1; continue; }
             const base = { chat: { id: +s.chat, title: info.title, username: info.username }, is_topic_message: true, message_thread_id: T, message_id: m.id, date: m.date };
             if (act) { if (act === 'MessageActionTopicCreate') await tgSync(d, { message: { ...base, forum_topic_created: { name: m.action.title } } }); }
@@ -506,6 +510,7 @@ module.exports = async (req, res) => {
             }
             from = m.id + 1;
           }
+          const end = await load(); end.tgs = { ...end.tgs, from, last, todo: from <= last ? 1 : 0 }; await save(end);
           return out(200, { next: from <= last ? from : null, last, done, skipped, wait });
         } finally { await client.destroy().catch(() => { }); }
       }
