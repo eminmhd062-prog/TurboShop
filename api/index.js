@@ -95,6 +95,61 @@ function tgMark(text, ents) { // Telegram entities -> our own post markup
   for (const e of ents || []) { const w = e.type === 'text_link' ? ['[', '](' + e.url + ')'] : W[e.type]; if (w) ins.push([e.offset, 1, w[0], e.length], [e.offset + e.length, 0, w[1], -e.length]); }
   ins.sort((x, y) => y[0] - x[0] || y[1] - x[1] || x[3] - y[3]); for (const [at, , s] of ins) text = text.slice(0, at) + s + text.slice(at); return text;
 }
+// ---------- live sync: Telegram group topics -> site channels ----------
+async function tgSync(load0, up) {
+  const msg = up.message || up.edited_message; if (!msg || !msg.chat) return;
+  const s = load0.tgs || {}, tk = load0.set.tg_token, chat = String(msg.chat.id), raw = msg.text || msg.caption || '';
+  const code = /^\/connect(?:@\w+)?\s+(\w+)/.exec(raw);
+  if (code) { if (code[1] !== s.code || Date.now() > s.exp) return; const d = await load(); d.tgs = { secret: s.secret, chat }; await save(d);
+    await tgCall(tk, 'sendMessage', { chat_id: chat, text: 'Connected. New posts in topics (not General) will appear on the site.' }).catch(() => { }); return; }
+  if (chat !== s.chat || !msg.is_topic_message || raw.startsWith('/')) return;
+  const thread = msg.message_thread_id, key = chat + ':' + thread;
+  const born = msg.forum_topic_created || (msg.reply_to_message && msg.reply_to_message.forum_topic_created);
+  const tname = (msg.forum_topic_edited && msg.forum_topic_edited.name) || (born && born.name) || '';
+  const big = msg.photo && msg.photo[msg.photo.length - 1];
+  const f = big || msg.video || msg.animation || msg.document || msg.audio || msg.voice || msg.video_note || (msg.sticker && !msg.sticker.is_animated && !msg.sticker.is_video ? msg.sticker : null);
+  // premium emoji: look up the ones we do not have yet (before the fresh load below)
+  let ents = (msg.entities || msg.caption_entities || []).map(e => ({ ...e }));
+  const ids = [...new Set(ents.filter(e => e.type === 'custom_emoji').map(e => e.custom_emoji_id))];
+  const stickers = ids.length ? await tgCall(tk, 'getCustomEmojiStickers', { custom_emoji_ids: ids.slice(0, 200) }).catch(() => []) : [];
+  const d = await load(); d.chans = d.chans || []; d.folders = d.folders || []; d.emo = d.emo || [];
+  const rnd = () => C.randomBytes(12).toString('hex');
+  let folder = d.folders.find(x => x.tg === chat); if (!folder) { folder = { id: nid(d), k: rnd(), name: String(msg.chat.title || 'Updates').slice(0, 60), ch: [], tg: chat }; d.folders.push(folder); }
+  let c = d.chans.find(x => x.tg === key);
+  if (!c) { if (/^#?\s*general$/i.test(tname)) return; c = { id: nid(d), k: rnd(), name: tname.slice(0, 60) || 'Topic ' + thread, desc: '', posts: [], tg: key }; d.chans.push(c); folder.ch.push(c.id); }
+  else if (tname && (msg.forum_topic_edited || c.name === 'Topic ' + thread)) c.name = tname.slice(0, 60);
+  // text: custom emoji -> :name:, bare links -> clickable, then the usual formatting
+  const emo = {};
+  for (const st of stickers) { let e = d.emo.find(x => x.u === st.file_unique_id);
+    if (!e && d.emo.length < 600) { const id = rnd(), t = st.is_video ? 'v' : st.is_animated ? 't' : '', n = 'c' + String(st.custom_emoji_id).slice(-19);
+      await kv('SET', 'media:' + id, JSON.stringify({ type: t === 'v' ? 'video/webm' : t ? 'application/gzip' : 'image/webp', size: st.file_size || 1, cs: 262144, emo: 1, tg: st.file_id }));
+      e = { n, url: '/api?m=' + id, t, u: st.file_unique_id }; d.emo.push(e); }
+    if (e) emo[st.custom_emoji_id] = e.n; }
+  let text = raw;
+  for (const x of ents.filter(e => e.type === 'custom_emoji' && emo[e.custom_emoji_id]).sort((p, q) => q.offset - p.offset)) {
+    const rep = ':' + emo[x.custom_emoji_id] + ':', end = x.offset + x.length, delta = rep.length - x.length;
+    text = text.slice(0, x.offset) + rep + text.slice(end);
+    for (const e of ents) { if (e === x) continue; if (e.offset >= end) e.offset += delta; else if (e.offset + e.length >= end) e.length += delta; }
+  }
+  ents = ents.map(e => { if (e.type !== 'url' && e.type !== 'text_link') return e; let u = e.type === 'url' ? text.slice(e.offset, e.offset + e.length) : e.url;
+    if (!/^[a-z]+:/i.test(u)) u = 'https://' + u; u = u.replace(/^http:/i, 'https:').replace(/\(/g, '%28').replace(/\)/g, '%29'); return { ...e, type: 'text_link', url: u }; });
+  text = tgMark(text, ents);
+  for (const row of (msg.reply_markup && msg.reply_markup.inline_keyboard) || []) for (const k of row) if (/^https:/.test(k.url || '')) text += '\n[button=' + k.text.replace(/[\[\]\n]/g, '') + '](' + k.url + ')';
+  text = text.slice(0, 8000);
+  let file = null;
+  if (f) { const id = rnd(), size = f.file_size || 1, type = String(big ? 'image/jpeg' : msg.sticker ? 'image/webp' : f.mime_type || (msg.voice ? 'audio/ogg' : msg.video_note ? 'video/mp4' : '')).toLowerCase();
+    const link = 'https://t.me/' + (msg.chat.username || 'c/' + chat.replace(/^-100/, '')) + '/' + thread + '/' + msg.message_id;
+    const meta = size > TG_MAX ? { type: 'application/octet-stream', size, cs: 262144, tg: f.file_id, big: 1, link } : { type: safeType(type, size), size, cs: 262144, tg: f.file_id };
+    await kv('SET', 'media:' + id, JSON.stringify(meta));
+    file = { url: '/api?m=' + id, name: String(f.file_name || (big ? 'photo.jpg' : 'file')).slice(0, 100), type: meta.type, size, mid: msg.message_id, ...(meta.big && { link }) }; }
+  const g = msg.media_group_id || '';
+  let p = c.posts.find(x => (x.ms || []).includes(msg.message_id)) || (g && c.posts.find(x => x.g === g));
+  if (!p && (text.trim() || file)) { p = { id: nid(d), text: '', files: [], ts: msg.date * 1000, ms: [], g }; c.posts.push(p); if (c.posts.length > 200) c.posts.shift(); }
+  if (p) { if (!p.ms.includes(msg.message_id)) p.ms.push(msg.message_id);
+    if (text || !g) p.text = text;
+    if (file) { const i = p.files.findIndex(x => x.mid === msg.message_id); if (i < 0) p.files.push(file); else p.files[i] = file; } }
+  await save(d);
+}
 async function tgViaBot(d, l) { // works for any chat the bot can see (channel/group where the bot was added). Needs bot token + your chat ID.
   const tk = d.set.tg_token, chat = d.set.tg_chat;
   const msg = await tgCall(tk, 'forwardMessage', { chat_id: chat, from_chat_id: (l[1] ? '-100' : '@') + l[2], message_id: +l[3], disable_notification: true });
@@ -139,7 +194,7 @@ async function tgStore(d, f) { // download one file of a previewed post and keep
       const x = j.result.document || j.result.animation || j.result.video || j.result.audio; meta.tg = x.file_id;
     } else for (let n = 0; n * cs < size; n++) if (await kv('SET', 'media:' + id + ':' + n, buf.subarray(n * cs, (n + 1) * cs).toString('base64')) !== 'OK') throw 'Upload failed: storage is full or unavailable';
   }
-  await kv('SET', 'media:' + id, JSON.stringify(meta)); return { url: '/api?m=' + id, name: f.name, type: meta.type, size };
+  await kv('SET', 'media:' + id, JSON.stringify(meta)); return { url: '/api?m=' + id, name: f.name, type: meta.type, size, ...(meta.big && /^https:\/\/t\.me\//.test(meta.link || '') && { link: meta.link }) };
 }
 module.exports = async (req, res) => {
   const out = (c, o) => res.status(c).json(o);
@@ -189,6 +244,8 @@ module.exports = async (req, res) => {
   try {
     if (!U) return out(500, { err: 'Database not connected. Add Upstash Redis (KV) in Vercel > Storage.' });
     const b0 = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : req.body || {}, b = { ...(req.query || {}), ...b0 }, a = String(b.a || b.action || ''), d = await load(); let dirty = false;
+    if (req.query && req.query.tghook) { if (!d.tgs || req.headers['x-telegram-bot-api-secret-token'] !== d.tgs.secret) return out(401, {});
+      try { await tgSync(d, b0); } catch (e) { console.error('tg sync', e.message || e); } return out(200, { ok: 1 }); }
     // rate limit: tries per IP in 10 minutes
     const LIM = { login: 10, register: 5, payverify: 10, forgot: 5, reset: 10 }[a];
     if (LIM) { const ip = String(req.headers['x-real-ip'] || req.headers['x-forwarded-for'] || '').split(',')[0].trim(), k = 'rl:' + a + ':' + ip; const n = await kv('INCR', k); if (n === 1) await kv('EXPIRE', k, 600); if (n > LIM) return out(200, { err: 'Too many attempts. Try again after 10 minutes.' }); }
@@ -225,7 +282,7 @@ module.exports = async (req, res) => {
       if (a && a !== 'balance') return fail(400, 'unknown action');
       return out(200, { ok: true, username: u.name, is_reseller: true, wallet_balance: u.balance });
     }
-    if (a === 'cfg') { const s = d.set; return out(200, { terms: s.terms_link, song: s.song, mail: !!(s.gmail && s.app_pw), shop: s.shop_name, tagline: s.tagline, google: s.google_client_id, maint: s.maintenance, maint_msg: s.maint_msg, welcome: s.welcome_text, howto: s.howto_text, drops: s.link_drops, drops_label: s.drops_label, logo: s.logo, qrs: s.qr_style, qre: s.qr_eye, qrc: s.qr_color, qrg: s.qr_grad, qrc2: s.qr_color2, qrec: s.qr_eyecol, qrecc: s.qr_eyec, qrbg: s.qr_bg, qrl: s.qr_logo, qrls: s.qr_lsize, support: s.support_link, upi: s.upi_id, upi_name: s.upi_name, min: s.topup_min, max: s.topup_max, ref_pay: s.ref_pay, rs: s.reseller_on, disc: s.reseller_discount, rs_fee: s.reseller_fee, gw: gw(d) }); }
+    if (a === 'cfg') { const s = d.set; return out(200, { upd: ((d.folders || []).find(f => d.dash === undefined ? d.tgs && f.tg === d.tgs.chat : f.id === d.dash) || {}).k || '', terms: s.terms_link, song: s.song, mail: !!(s.gmail && s.app_pw), shop: s.shop_name, tagline: s.tagline, google: s.google_client_id, maint: s.maintenance, maint_msg: s.maint_msg, welcome: s.welcome_text, howto: s.howto_text, drops: s.link_drops, drops_label: s.drops_label, logo: s.logo, qrs: s.qr_style, qre: s.qr_eye, qrc: s.qr_color, qrg: s.qr_grad, qrc2: s.qr_color2, qrec: s.qr_eyecol, qrecc: s.qr_eyec, qrbg: s.qr_bg, qrl: s.qr_logo, qrls: s.qr_lsize, support: s.support_link, upi: s.upi_id, upi_name: s.upi_name, min: s.topup_min, max: s.topup_max, ref_pay: s.ref_pay, rs: s.reseller_on, disc: s.reseller_discount, rs_fee: s.reseller_fee, gw: gw(d) }); }
     if (a === 'magic') {
       const em = String(b.email || '').trim().toLowerCase(), now = Date.now(), base = process.env.SITE_URL || (process.env.VERCEL_PROJECT_PRODUCTION_URL && 'https://' + process.env.VERCEL_PROJECT_PRODUCTION_URL);
       if (!/^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/.test(em)) throw 'Enter a valid email';
@@ -293,7 +350,7 @@ module.exports = async (req, res) => {
     if (a === 'me') {
       const my = d.orders.filter(o => o.uid === u.id), day = new Date().setHours(0, 0, 0, 0), mon = new Date(new Date().setDate(1)).setHours(0, 0, 0, 0), S = (t) => my.filter(o => o.ts >= t);
       const cnt = {}; d.orders.forEach(o => cnt[o.uid] = (cnt[o.uid] || 0) + 1);
-      const jf = (d.folders || []).filter(f => (u.jf || []).includes(f.id)).flatMap(f => f.ch), mych = (d.chans || []).some(c => c.k && ((u.jc || []).includes(c.id) || jf.includes(c.id)));
+      const jf = (d.folders || []).filter(f => (u.jf || []).includes(f.id)).flatMap(f => f.ch), mych = (d.folders || []).some(f => (u.jf || []).includes(f.id)) || (d.chans || []).some(c => c.k && ((u.jc || []).includes(c.id) || jf.includes(c.id)));
       return out(200, { u: { ...pub(u), mych }, adm, st: { ds: S(day).length, ms: S(mon).length, dr: S(day).reduce((x, o) => x + o.price, 0), mr: S(mon).reduce((x, o) => x + o.price, 0) },
         top: Object.entries(cnt).sort((x, y) => y[1] - x[1]).slice(0, 5).map(([i, n]) => ({ name: (d.users.find(x => x.id == i) || {}).name, n })), friends: d.users.filter(x => x.by === u.id).length });
     }
@@ -332,16 +389,17 @@ module.exports = async (req, res) => {
     if (a === 'ch') {
       const C1 = d.chans || [], F = d.folders || [], emo = d.emo || [], k = String(b.k || '');
       if (k) {
-        const join = async (key, id) => { u[key] = u[key] || []; if (!u[key].includes(id)) { u[key].push(id); await save(d); } };
-        const f = F.find(x => x.k === k); if (f) await join('jf', f.id); if (f) return out(200, { folder: { name: f.name, ch: f.ch.map(i => C1.find(x => x.id === i)).filter(Boolean).map(x => ({ name: x.name, desc: x.desc, k: x.k })) } });
-        const c = C1.find(x => x.k === k); if (c) await join('jc', c.id); if (c) return out(200, { c, emo }); throw 'This link is not valid';
+        const join = async (key, id) => { if (!b.join) return; u[key] = u[key] || []; if (!u[key].includes(id)) { u[key].push(id); await save(d); } };
+        const f = F.find(x => x.k === k); if (f) await join('jf', f.id); if (f) return out(200, { joined: adm || (u.jf || []).includes(f.id) ? 1 : 0, folder: { name: f.name, ch: f.ch.map(i => C1.find(x => x.id === i)).filter(Boolean).map(x => ({ name: x.name, desc: x.desc, k: x.k })) } });
+        const c = C1.find(x => x.k === k); if (c) await join('jc', c.id); if (c) return out(200, { c, emo, joined: adm || (u.jc || []).includes(c.id) || F.some(x => (u.jf || []).includes(x.id) && x.ch.includes(c.id)) ? 1 : 0 }); throw 'This link is not valid';
       }
       if (!adm) { // the user's joined channels; a joined folder brings in all its channels, new ones too
         const ids = new Set([...(u.jc || []), ...F.filter(f => (u.jf || []).includes(f.id)).flatMap(f => f.ch)]);
-        return out(200, { mine: C1.filter(x => ids.has(x.id) && x.k).map(x => ({ name: x.name, desc: x.desc, k: x.k })) });
+        const inF = new Set(F.filter(f => (u.jf || []).includes(f.id)).flatMap(f => f.ch));
+        return out(200, { myf: F.filter(f => (u.jf || []).includes(f.id)).map(f => ({ name: f.name, k: f.k, n: f.ch.length })), mine: C1.filter(x => ids.has(x.id) && !inF.has(x.id) && x.k).map(x => ({ name: x.name, desc: x.desc, k: x.k })) });
       }
       const miss = C1.filter(x => !x.k); if (miss.length) { miss.forEach(x => x.k = C.randomBytes(12).toString('hex')); await save(d); }
-      return out(200, { ch: C1, folders: F, emo });
+      return out(200, { ch: C1, folders: F, emo, dash: d.dash === undefined ? (F.find(f => d.tgs && f.tg === d.tgs.chat) || {}).id : d.dash });
     }
     if (a === 'tix') return out(200, { t: d.tix.filter(x => x.uid === u.id).reverse() });
     if (a === 'tixnew') { d.tix.push({ id: nid(d), uid: u.id, sub: String(b.sub).slice(0, 100), msg: String(b.msg).slice(0, 1000), reply: '', ts: Date.now() }); dirty = true; return done({ ok: 1 }); }
@@ -367,6 +425,7 @@ module.exports = async (req, res) => {
       } else if (b.op === 'delpost' && c) { const p = c.posts.find(x => x.id === +b.post); if (p) { for (const f of p.files) await drop(f.url); c.posts = c.posts.filter(x => x !== p); } }
       else if (b.op === 'fadd') { const name = String(b.name || '').trim().slice(0, 60); if (!name) throw 'Enter a folder name'; d.folders.push({ id: nid(d), k: C.randomBytes(12).toString('hex'), name, ch: [] }); }
       else if (b.op === 'fset') { const f = d.folders.find(x => x.id === +b.id); if (f) f.ch = (b.ch || []).map(Number).filter(i => d.chans.some(x => x.id === i)); }
+      else if (b.op === 'fdash') d.dash = b.on ? +b.id : 0;
       else if (b.op === 'fdel') d.folders = d.folders.filter(x => x.id !== +b.id);
       else if (b.op === 'tgpeek') { // step 1: find the post, show what it holds. Nothing is copied yet.
         const l = TGL.exec(String(b.link || '').trim()); if (!l) throw 'Paste a Telegram post link, like https://t.me/channel/123';
@@ -398,9 +457,16 @@ module.exports = async (req, res) => {
         c.name = name; c.desc = String(b.desc || '').slice(0, 200);
       }
       else if (b.op === 'editpost' && c) { const p = c.posts.find(x => x.id === +b.post), text = String(b.text || '').slice(0, 4096); if (!p) throw 'Post not found';
-        const files = Array.isArray(b.files) ? b.files.map(f => p.files.find(o => o.url === f.url) || (M.test(f.url) ? { url: f.url, name: String(f.name).slice(0, 100), type: String(f.type), size: +f.size } : null)).filter(Boolean).slice(0, 5) : p.files;
+        const files = Array.isArray(b.files) ? b.files.map(f => p.files.find(o => o.url === f.url) || (M.test(f.url) ? { url: f.url, name: String(f.name).slice(0, 100), type: String(f.type), size: +f.size } : null)).filter(Boolean).slice(0, 10) : p.files;
         if (!text.trim() && !files.length) throw 'The post cannot be empty'; for (const o of p.files) if (!files.some(f => f.url === o.url)) await drop(o.url);
         p.text = text; p.files = files; if (/^\w{0,12}$/.test(b.font || '')) p.font = b.font || ''; }
+      else if (b.op === 'tgsync') { const tk = d.set.tg_token; if (!tk) throw 'Set your bot token in Admin > Telegram Import first';
+        if (b.off) { await tgCall(tk, 'deleteWebhook', {}); delete d.tgs; await save(d); return out(200, { ok: 1 }); }
+        const url = (process.env.SITE_URL || 'https://' + (process.env.VERCEL_PROJECT_PRODUCTION_URL || req.headers.host)).replace(/\/$/, '') + '/api?tghook=1';
+        const info = await tgCall(tk, 'getWebhookInfo', {}); if (info.url && info.url !== url) throw 'This bot is already used by another app. Make a new bot for the site';
+        d.tgs = { secret: (d.tgs && d.tgs.secret) || C.randomBytes(24).toString('hex'), chat: d.tgs && d.tgs.chat, code: C.randomBytes(4).toString('hex'), exp: Date.now() + 36e5 };
+        await save(d); await tgCall(tk, 'setWebhook', { url, secret_token: d.tgs.secret, allowed_updates: ['message', 'edited_message'], max_connections: 1 });
+        return out(200, { code: d.tgs.code }); }
       else if (b.op === 'emopack') { // import a Telegram emoji / sticker pack, 8 per call
         const tk = d.set.tg_token; if (!tk) throw 'Set your bot token in Admin > Telegram Import first';
         const m = /^(?:(?:https?:\/\/)?(?:t|telegram)\.me\/(?:addemoji|addstickers)\/)?([A-Za-z0-9_]{1,64})\/?$/.exec(String(b.link || '').trim()); if (!m) throw 'Paste a pack link like https://t.me/addemoji/PackName';
