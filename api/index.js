@@ -470,7 +470,7 @@ module.exports = async (req, res) => {
         return out(200, { code: d.tgs.code }); }
       else if (b.op === 'tgstatus') { const tk = d.set.tg_token, s = d.tgs || {}; let admin = 0, err = '';
         if (tk && s.chat) { try { const me = await tgCall(tk, 'getMe', {}); admin = (await tgCall(tk, 'getChatMember', { chat_id: s.chat, user_id: me.id })).status === 'administrator' ? 1 : 0; const w = await tgCall(tk, 'getWebhookInfo', {}); err = w.url ? (w.last_error_date > Date.now() / 1000 - 600 ? w.last_error_message : '') : 'Webhook is off. Press Get code again'; } catch (e) { err = String(e); } }
-        return out(200, { chat: s.chat || '', title: s.title || '', todo: s.todo ? 1 : 0, api: s.apiId && s.apiHash ? 1 : 0, admin, err }); }
+        return out(200, { waiting: s.code ? 1 : 0, chat: s.chat || '', title: s.title || '', todo: s.todo ? 1 : 0, api: s.apiId && s.apiHash ? 1 : 0, admin, err }); }
       else if (b.op === 'tghist') { // copy old topic messages, oldest first
         const tk = d.set.tg_token, s = d.tgs || {}, box = d.set.tg_chat;
         if (!s.chat) throw 'Connect the group first (Get code)';
